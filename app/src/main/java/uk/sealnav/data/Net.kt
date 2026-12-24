@@ -25,12 +25,12 @@ object Net {
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     suspend fun get(url: String, body: String? = null, type: String = "application/json", timeoutMs: Int = 15000,
-                    retries: Int = 2, headers: Map<String, String> = emptyMap()): String {
+                    retries: Int = 2, headers: Map<String, String> = emptyMap(), seen: (HttpURLConnection) -> Unit = {}): String {
         val u = URL(url)
         return gate(u.host).withPermit {
             var wait = 600L; var left = retries
             while (true) {
-                try { return@withPermit once(u, body, type, timeoutMs, headers) } catch (e: IOException) {
+                try { return@withPermit once(u, body, type, timeoutMs, headers, seen) } catch (e: IOException) {
                     val again = e !is HttpError || e.code == 429 || e.code >= 500
                     if (!again || left-- <= 0) throw e
                     delay(wait); wait *= 2
@@ -40,7 +40,7 @@ object Net {
         }
     }
 
-    private suspend fun once(u: URL, body: String?, type: String, timeoutMs: Int, headers: Map<String, String>): String = coroutineScope {
+    private suspend fun once(u: URL, body: String?, type: String, timeoutMs: Int, headers: Map<String, String>, seen: (HttpURLConnection) -> Unit): String = coroutineScope {
         val c = u.openConnection() as HttpURLConnection
         var done = false
         // Blocking sockets ignore cancellation, so close the connection when the caller gives up
@@ -57,7 +57,7 @@ object Net {
                 }
                 val code = c.responseCode
                 if (code !in 200..299) { c.errorStream?.close(); throw HttpError(code, u.host) }
-                val raw = c.inputStream
+                seen(c); val raw = c.inputStream
                 (if (c.contentEncoding == "gzip") GZIPInputStream(raw) else raw).bufferedReader().use { it.readText() }.also { done = true }
             }
         } finally { watcher.cancel() }

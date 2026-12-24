@@ -19,12 +19,12 @@ object Routing {
     suspend fun routes(vias: List<Via>, prefs: Prefs, key: String, alternatives: Int = 0): List<Route> {
         if (key.isNotBlank()) try { return tomtom(vias, prefs, key, alternatives) }
         catch (e: CancellationException) { throw e } catch (e: Exception) { /* free service below */ }
-        return valhalla(vias, prefs, alternatives)
+        return Closures.around { avoid -> valhalla(vias, prefs, alternatives, avoid) }
     }
 
     // ---- Valhalla ----
 
-    suspend fun valhalla(vias: List<Via>, prefs: Prefs, alternatives: Int = 0): List<Route> {
+    suspend fun valhalla(vias: List<Via>, prefs: Prefs, alternatives: Int = 0, avoid: List<Pt> = emptyList()): List<Route> {
         val loc = JSONArray()
         vias.forEach { v ->
             loc.put(JSONObject().put("lat", v.pos.lat).put("lon", v.pos.lon).put("type", "break").apply {
@@ -34,6 +34,7 @@ object Routing {
         if (!prefs.tolls) auto.put("use_tolls", 0); if (!prefs.motorways) auto.put("use_highways", 0); if (!prefs.ferries) auto.put("use_ferry", 0)
         val q = JSONObject().put("locations", loc).put("costing", "auto").put("costing_options", JSONObject().put("auto", auto))
             .put("units", "kilometers").put("language", "en-GB")
+        if (avoid.isNotEmpty()) q.put("exclude_locations", JSONArray(avoid.map { JSONObject().put("lat", it.lat).put("lon", it.lon) }))
         if (alternatives > 0 && vias.size == 2) q.put("alternates", alternatives)
         val text = try { Net.get("$VALHALLA/route", q.toString()) }
         catch (e: HttpError) { if (e.code == 400) throw PlanError("No road route found to that place.") else throw e }

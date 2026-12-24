@@ -48,7 +48,7 @@ class MapLayer(private val c: Context, private val map: MapLibreMap, private val
         if (dark == night) return
         dark = night; style = null
         val json = c.assets.open(if (night) "night.json" else "day.json").bufferedReader().use { it.readText() }
-        map.setStyle(Style.Builder().fromJson(json)) { s -> prepare(s, night); style = s; drawnRoute = null; drawnOptions = null; drawnReports = null; hidden = null; chunk = -1; located = false; last?.let { draw(it) } }
+        map.setStyle(Style.Builder().fromJson(json)) { s -> prepare(s, night); style = s; drawnRoute = null; drawnOptions = null; drawnReports = null; drawnClosures = null; hidden = null; chunk = -1; located = false; last?.let { draw(it) } }
     }
 
     /** Space covered by panels, in pixels: left, top, right, bottom. */
@@ -85,13 +85,14 @@ class MapLayer(private val c: Context, private val map: MapLibreMap, private val
             val l = LineLayer(id, source).withProperties(lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND), *p)
             if (under != null) s.addLayerBelow(l, under) else s.addLayer(l)
         }
-        listOf("alts", "far", "near", "jams", "chargers", "cams", "reports", "stops", "dest").forEach { s.addSource(GeoJsonSource(it, FeatureCollection.fromFeatures(emptyList()))) }
+        listOf("alts", "far", "near", "jams", "closures", "chargers", "cams", "reports", "stops", "dest").forEach { s.addSource(GeoJsonSource(it, FeatureCollection.fromFeatures(emptyList()))) }
         fun w(a: Float, b: Float, d: Float) = lineWidth(interpolate(exponential(1.4f), zoom(), stop(6, a), stop(13, b), stop(18, d)))
         line("alts-case", "alts", w(5f, 9f, 20f), lineColor(if (night) "#2A3A52" else "#7D93B5"))
         line("alts", "alts", w(3f, 6f, 15f), lineColor(if (night) "#5A6F8F" else "#B4C4DC"))
         for (x in listOf("far", "near")) line("$x-case", x, w(6f, 11f, 26f), lineColor(edge))
         for (x in listOf("far", "near")) line(x, x, w(4f, 8f, 20f), lineColor(blue))
         line("jams", "jams", w(4f, 8f, 20f), lineColor(match(get("s"), literal(1), literal("#FFB020"), literal(2), literal("#FF6B2C"), literal("#D92D3A"))))
+        line("closures", "closures", w(2f, 5f, 12f), lineColor(match(get("s"), literal(1), literal("#C4122F"), literal("#F0A000"))), lineDasharray(arrayOf(1f, 1.6f)))
         val chargers = SymbolLayer("chargers", "chargers").withProperties(iconImage(get("i")), iconAllowOverlap(false), iconPadding(1f), symbolSortKey(get("o")),
             textField(step(zoom(), literal(""), stop(12.5, get("k")))), textSize(11f), textFont(arrayOf("Noto Sans Bold")), textOffset(arrayOf(0f, 1.3f)), textAnchor(Property.TEXT_ANCHOR_TOP),
             textOptional(true), textColor(if (night) "#7FE0CF" else "#00705F"), textHaloColor(if (night) "#0E141C" else "#FFFFFF"), textHaloWidth(1.4f))
@@ -105,7 +106,7 @@ class MapLayer(private val c: Context, private val map: MapLibreMap, private val
         s.getSourceAs<GeoJsonSource>("cams")?.setGeoJson(FeatureCollection.fromFeatures(Pois.cameras.map { Feature.fromGeometry(it.pos.point()) }))
         poisDrawn = Pois.chargers.size
     }
-    private var hidden: Set<String>? = null; private var poisDrawn = 0; private var filter: Any? = null
+    private var drawnClosures: List<Closure>? = null; private var hidden: Set<String>? = null; private var poisDrawn = 0; private var filter: Any? = null
 
     private fun chargerFeatures(): FeatureCollection? {
         val s = Store.settings.value; filter = Triple(s.minKw, s.tesla, 0)
@@ -132,6 +133,8 @@ class MapLayer(private val c: Context, private val map: MapLibreMap, private val
             poisDrawn = Pois.chargers.size
         }
         puck(s, st); route(s, st)
+        val shut = Closures.all.value
+        if (shut !== drawnClosures) { drawnClosures = shut; val t = System.currentTimeMillis() + 3_600_000; s.set("closures", shut.filter { it.start < t }.flatMap { x -> x.lines.map { l -> line(l).also { it.addNumberProperty("s", if (x.full) 1 else 0) } } }) }
         val rep = Reports.all.value
         if (rep !== drawnReports) { drawnReports = rep; s.getSourceAs<GeoJsonSource>("reports")?.setGeoJson(FeatureCollection.fromFeatures(rep.map { r -> Feature.fromGeometry(r.pos.point(), JsonObject().apply { addProperty("i", r.kind.name) }) })) }
         camera(st)

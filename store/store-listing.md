@@ -39,7 +39,8 @@ No account, no adverts and no tracking. Your saved places stay on your phone.
 GOOD TO KNOW
 • Battery planning currently supports the BYD Seal Design and Seal Excellence. Navigation works in any car.
 • Covers the UK. An internet connection is needed to plan routes and load new areas of the map.
-• Live traffic needs your own TomTom key, which you add in Settings.
+• Road closures cover motorways and major A roads in England, and need your own free National Highways key, which you add in Settings.
+• Live traffic needs your own TomTom key, also added in Settings.
 • Battery, cost and arrival figures are estimates. Charger status and prices come from the networks and can be out of date.
 • Speed limits and camera locations may be missing or wrong. Always follow road signs.
 

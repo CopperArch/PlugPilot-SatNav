@@ -164,7 +164,8 @@ private fun plugNote(p: Plug) = listOfNotNull(when (p.type) { "CCS" -> "Fits you
             Timeline(R.drawable.ic_flag, st.dest?.name ?: "", clock(o.totalMin), t?.plan?.arrivePercent ?: o.draft.arrivePercent, last = true)
         }
         val r = t?.route ?: o.route
-        Text(listOf(if (!r.liveTraffic) "No live traffic" else if (r.delayMin > 0) "${r.delayMin} min of traffic" else "Clear roads", if (o.cond.known) "${o.cond.tempC.roundToInt()}°C" else null, if (stops.isEmpty()) "no charging needed" else "charging ${stops.sumOf { it.minutes }} min").filterNotNull().joinToString(" · "),
+        if (r.note.isNotEmpty()) Text(r.note, Modifier.padding(top = 8.dp), color = if (r.shut) Red else Teal, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(listOf(if (!r.liveTraffic) (if (Closures.current()) "England closures checked" else "No live traffic") else if (r.delayMin > 0) "${r.delayMin} min of traffic" else "Clear roads", if (o.cond.known) "${o.cond.tempC.roundToInt()}°C" else null, if (stops.isEmpty()) "no charging needed" else "charging ${stops.sumOf { it.minutes }} min").filterNotNull().joinToString(" · "),
             Modifier.padding(top = 8.dp, bottom = 12.dp), color = soft, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Quiet("Demo") { if (t != null) Nav.start(true) }

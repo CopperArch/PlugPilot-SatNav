@@ -21,6 +21,8 @@ class Route(
     val jams: List<Jam> = emptyList(), waypointIndex: List<Int> = emptyList(),
     val liveTraffic: Boolean = false, val toll: Boolean = false, val ferry: Boolean = false,
 ) {
+    /** What was done about road closures, for the driver. [shut] when one could not be avoided. */
+    @Volatile var note = ""; @Volatile var shut = false
     /** Distance from the start, km, at each point. */
     val cum = DoubleArray(points.size).also { for (i in 1 until points.size) it[i] = it[i - 1] + metres(points[i - 1], points[i]) / 1000 }
     val km get() = cum.last()

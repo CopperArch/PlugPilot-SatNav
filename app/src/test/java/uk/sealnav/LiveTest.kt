@@ -45,4 +45,23 @@ class LiveTest {
     @Test fun shortHop() { val t = trip("Bradford", Pt(53.8, -1.55), Pt(53.795, -1.75), 60.0); assertTrue(t.plan.stops.isEmpty()) }
     @Test fun speedLimits() = runBlocking { val r = Routing.valhalla(listOf(Via(Pt(53.8, -1.55)), Via(Pt(53.38, -1.47))), Prefs())[0]; val l = Routing.limits(r, 0.0, 100.0); println("limits " + l.filter { it.mph > 0 }.map { it.mph }.distinct()); assertTrue(l.any { it.mph == 70 }); assertEquals(r.km, l.last().endKm, 1.5) }
     @Test fun search() = runBlocking { val near = Pt(53.8, -1.55); val a = Places.search("ls1 4dy", near, ""); assertEquals("LS1 4DY", a[0].name); val b = Places.search("Meadowhall", near, ""); println(b.take(3)); assertTrue(metres(b[0].pos, Pt(53.414, -1.411)) < 4000); assertTrue(Places.search("10 Downing Street", near, "").isNotEmpty()) }
+    /** A made-up closure on a real motorway: the route must go round it, and only on the side that is shut. */
+    @Test fun goesRoundClosure() = runBlocking {
+        val a = Via(Pt(53.8, -1.55)); val b = Via(Pt(53.38, -1.47)); val r = Routing.valhalla(listOf(a, b), Prefs())[0]; val now = System.currentTimeMillis(); val mid = r.km / 2
+        val c = listOf(Closure("t", "M1", "Carriageway closed", true, listOf(r.slice(mid, mid + 5)), now - 60_000, null, false))
+        assertEquals(1, Closures.blocking(r, now, c).size); val back = Routing.valhalla(listOf(b, a), Prefs())[0]; assertTrue("other side", Closures.blocking(back, now, c).isEmpty())
+        val n = Closures.around(now, c) { Routing.valhalla(listOf(a, b), Prefs(), 0, it) }[0]
+        println("closure: ${r.km.toInt()} km ${duration(r.minutes)} -> ${n.km.toInt()} km ${duration(n.minutes)}, ${n.note}"); assertFalse(n.shut); assertTrue(Closures.blocking(n, now, c).isEmpty()); assertEquals("Avoids closure on M1", n.note)
+    }
+    /** Real closures, when a key is given in NH_KEY. */
+    @Test fun realClosures() = runBlocking { val k = System.getenv("NH_KEY") ?: ""; assumeTrue(k.isNotEmpty()); Store.settings.value = Settings(highwaysKey = k); Closures.refresh(); val c = Closures.all.value
+        println("closures ${c.size}, full ${c.count { it.full }}, live ${c.count { !it.planned }}"); assertTrue(c.isNotEmpty()) }
+    /** TomTom through the app's own code, when a key is given in TT_KEY. */
+    @Test fun tomtomTraffic() = runBlocking { val k = System.getenv("TT_KEY") ?: ""; assumeTrue(k.isNotEmpty())
+        for ((n, a, b) in listOf(Triple("Leeds to Sheffield", Pt(53.8, -1.55), Pt(53.38, -1.47)), Triple("Heathrow to Dartford", Pt(51.47, -0.45), Pt(51.446, 0.217)))) {
+            val o = Routing.tomtom(listOf(Via(a), Via(b)), Prefs(), k, 2); val r = o[0]; assertTrue(r.liveTraffic); assertTrue(r.steps.size > 3); assertTrue(r.km > 20)
+            println("tomtom $n: ${o.size} routes, ${r.km.toInt()} km, ${duration(r.minutes)}, delay ${r.delayMin} min, ${r.jams.size} jams, ${r.steps.size} steps: ${r.steps.take(4).map { it.text }}") }
+        val p = Places.search("Meadowhall", Pt(53.8, -1.55), k); println("tomtom search ${p.take(2).map { it.name }}"); assertTrue(p.isNotEmpty())
+        val t = TripPlanner.options(Pt(51.5, -0.12), null, Place("Edinburgh", "", Pt(55.95, -3.19)), 90.0, Settings(tomtomKey = k), 0)[0].trip!!
+        println("tomtom trip London to Edinburgh ${duration(t.totalMin)}, ${t.plan.stops.size} stops, traffic ${t.route.delayMin} min"); assertTrue(t.route.liveTraffic); assertTrue(t.plan.stops.isNotEmpty()) }
 }

@@ -87,4 +87,31 @@ class CoreTest {
 
     @Test fun savedPlugsShowWithNoSignal() { val c = Pois.charger("51.0\t-1.0\t150\t2\tA\tMFG\tAddr\tabc,def\tCCS:150:2;Type 2:22:1")!!
         assertEquals(listOf("abc", "def"), c.live); assertEquals(2, ChargerDetails.saved(c).plugs.size); assertNull(ChargerDetails.saved(c).pence); assertFalse(ChargerDetails.saved(c).live) }
+
+    // ---- Road closures. Shapes follow National Highways' published DATEX II format ----
+
+    private val noon = java.time.Instant.parse("2026-12-24T12:00:00Z").toEpochMilli()
+    private fun record(id: String, type: String, line: String, words: String = "", way: String = "", status: String = "active", start: String = "2026-12-24T11:00:00Z", end: String = "2026-12-24T11:15:00Z") =
+        """{"sitRoadOrCarriagewayOrLaneManagement":{"idG":"$id","situationRecordVersionTime":"2026-12-24T11:30:00Z","validity":{"validityStatus":"$status","validityTimeSpecification":{"overallStartTime":"$start","overallEndTime":"$end"}},
+        "roadOrCarriagewayOrLaneManagementType":{"value":"$type"},"generalPublicComment":[{"comment":{"values":[{"lang":"en","value":"$words"}]}}],"locationReference":{"locLinearLocation":{"gmlLineString":{"locGmlLineString":{"posList":"$line"}},
+        "locSingleRoadLinearLocation":{"linearWithinLinearElement":[{"linearElement":{"locLinearElementByCode":{"roadName":"A1"}},"directionOnLinearSection":"$way"}]}}}}}"""
+    private fun closures(planned: Boolean, vararg r: String) = Closures.parse("""{"D2Payload":{"situation":[{"idG":"S","situationRecord":[${r.joinToString(",")}]}]}}""", planned, noon)
+    private fun line(a: Double, b: Double, lon: Double = -1.5) = (0..10).joinToString(" ") { "${51 + (a + (b - a) * it / 10) / 111.195} $lon" }
+
+    @Test fun readsClosures() {
+        val c = closures(false, record("full", "roadClosed", line(20.0, 25.0)), record("lane", "laneClosures", line(1.0, 2.0), "Lane 2 closed"), record("over", "roadClosed", line(1.0, 2.0), status = "suspended"), """{"broken":1}""")
+        assertEquals(listOf("full", "lane"), c.map { it.id }); assertTrue(c[0].full); assertFalse(c[1].full); assertEquals("A1", c[0].road); assertNull(c[0].end); assertEquals(11, c[0].lines[0].size)
+        assertFalse(closures(false, record("x", "carriagewayClosures", line(1.0, 2.0), "M25 clockwise Jct 26 to Jct 27 lane 1 closure"))[0].full)
+        assertTrue(closures(true, record("ended", "roadClosed", line(1.0, 2.0), status = "active")).isEmpty()) }
+    @Test fun closureBlocksOnlyOurSide() { val r = road(100)
+        val b = Closures.blocking(r, noon, closures(false, record("a", "roadClosed", line(20.0, 25.0)))).single(); assertEquals(20.0, b.fromKm, 0.2); assertEquals(25.0, b.toKm, 0.2)
+        assertTrue(Closures.blocking(r, noon, closures(false, record("b", "roadClosed", line(25.0, 20.0)))).isEmpty())
+        assertEquals(1, Closures.blocking(r, noon, closures(false, record("c", "roadClosed", line(25.0, 20.0), way = "northBound"))).size)
+        assertTrue(Closures.blocking(r, noon, closures(false, record("d", "roadClosed", line(20.0, 25.0, -1.4985)))).isEmpty())
+        assertTrue(Closures.blocking(r, noon, closures(false, record("e", "roadClosed", line(20.0, 25.0))), fromKm = 30.0).isEmpty())
+        assertTrue(Closures.blocking(r, noon, closures(false, record("f", "roadClosed", line(20.0, 20.4, -1.49986), "Exit slip road closed"))).isEmpty()) }
+    @Test fun nightClosureCountsOnlyWhenWeGetThere() { val r = road(210) // 105 km/h, so 105 km is an hour away
+        fun hit(from: String, to: String) = Closures.blocking(r, noon, closures(true, record("n", "carriagewayClosures", line(105.0, 110.0), status = "planned", start = from, end = to))).size
+        assertEquals(1, hit("2026-12-24T12:30:00Z", "2026-12-24T18:00:00Z")); assertEquals(0, hit("2026-12-24T21:00:00Z", "2026-12-25T05:00:00Z")); assertEquals(0, hit("2026-12-24T11:00:00Z", "2026-12-24T12:40:00Z")) }
+    @Test fun warnsWhenThereIsNoWayRound() = kotlinx.coroutines.runBlocking { val r = Closures.around(noon, closures(false, record("a", "roadClosed", line(20.0, 25.0)))) { listOf(road(100)) }.single(); assertTrue(r.shut); assertEquals("Closed ahead on A1", r.note) }
 }

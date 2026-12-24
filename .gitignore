@@ -7,3 +7,4 @@ keystore.properties
 graphify-out/
 dist/
 __pycache__/
+app/src/main/assets/privacy.html

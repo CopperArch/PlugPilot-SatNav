@@ -81,11 +81,15 @@ private val soft @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
             Group("Map") { Choice(listOf("Auto", "Day", "Night"), s.theme) { i -> Store.update { it.copy(theme = i) } }; MapIcons() }
             if (home != null || work != null) Group("Places") { home?.let { Line(R.drawable.ic_home, "Home", it.name, trailing = { TextButton({ Store.setHome(null) }) { Text("Clear") } }) {} }; work?.let { Line(R.drawable.ic_work, "Work", it.name, trailing = { TextButton({ Store.setWork(null) }) { Text("Clear") } }) {} } }
             Group("Connections") {
-                Field("TomTom key, for live traffic", s.tomtomKey, "Free at developer.tomtom.com. Without it, times ignore traffic.") { v -> Store.update { it.copy(tomtomKey = v) } }
+                Field("National Highways key, for road closures", s.highwaysKey, "Free at developer.data.nationalhighways.co.uk. Covers motorways and major A roads in England.") { v -> Store.update { it.copy(highwaysKey = v) }; Closures.reset() }
+                Field("TomTom key, for live traffic (optional)", s.tomtomKey, "Free at developer.tomtom.com. Adds traffic delays everywhere. Without it, times ignore traffic.") { v -> Store.update { it.copy(tomtomKey = v) } }
                 Field("Open Charge Map key", s.ocmKey, "Optional. Adds the newest chargers to the built-in list.") { v -> Store.update { it.copy(ocmKey = v) } }
                 Field("Report server", s.reportsUrl, if (BuildConfig.REPORTS_URL.isEmpty()) "An https address shares road reports between phones." else "Leave empty to use the standard one.", false) { v -> Store.update { it.copy(reportsUrl = v) } }
             }
-            Text("SealNav ${BuildConfig.VERSION_NAME}\nMap © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Routing by Valhalla (FOSSGIS). Traffic © TomTom. Chargers: Open Charge Map (CC BY 4.0), operators' open data under the Public Charge Point Regulations, gathered by OEVM (Open Government Licence v3.0), National Chargepoint Registry (OGL) and OpenStreetMap (ODbL). Weather by Open-Meteo. Search by Photon and postcodes.io.\nBattery figures are estimates. Obey road signs and check a charger is working before relying on it.", color = soft, fontSize = 12.5.sp)
+            var policy by remember { mutableStateOf(false) }
+            TextButton({ policy = true }) { Text("Privacy policy") }
+            if (policy) PrivacyScreen { policy = false }
+            Text("SealNav ${BuildConfig.VERSION_NAME}\nMap © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Routing by Valhalla (FOSSGIS). Road closures powered by National Highways' Transport Data Feeds. Traffic © TomTom. Chargers: Open Charge Map (CC BY 4.0), operators' open data under the Public Charge Point Regulations, gathered by OEVM (Open Government Licence v3.0), National Chargepoint Registry (OGL) and OpenStreetMap (ODbL). Weather by Open-Meteo. Search by Photon and postcodes.io.\nBattery figures are estimates. Obey road signs and check a charger is working before relying on it.", color = soft, fontSize = 12.5.sp)
         }
     } } }
 
@@ -103,3 +107,11 @@ private val soft @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 @Composable private fun Field(title: String, v: String, help: String, secret: Boolean = true, set: (String) -> Unit) { var t by remember { mutableStateOf(v) }; var seen by remember { mutableStateOf(false) }
     OutlinedTextField(t, { t = it; set(it.trim()) }, Modifier.fillMaxWidth().onFocusChanged { seen = it.isFocused }, label = { Text(title) }, supportingText = { Text(help) }, singleLine = true, shape = RoundedCornerShape(14.dp),
         visualTransformation = if (secret && !seen) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri)) }
+
+/** The privacy policy, from the copy inside the app, so it opens with no signal. */
+@Composable private fun PrivacyScreen(close: () -> Unit) = androidx.compose.ui.window.Dialog(close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding()) {
+        TextButton(close, Modifier.padding(horizontal = 8.dp)) { Text("Close") }
+        androidx.compose.ui.viewinterop.AndroidView({ c -> android.webkit.WebView(c).apply { loadUrl("file:///android_asset/privacy.html") } }, Modifier.fillMaxSize())
+    } }
+}

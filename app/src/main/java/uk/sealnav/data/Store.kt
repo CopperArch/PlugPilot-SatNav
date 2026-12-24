@@ -12,7 +12,7 @@ data class Place(val name: String, val detail: String, val pos: Pt)
 
 /** Things drawn on the map that can be switched off, with the map layer that draws each. */
 enum class MapIcon(val label: String, val layer: String) {
-    CHARGERS("Chargers", "chargers"), CAMERAS("Speed cameras", "cams"), REPORTS("Road reports", "reports"),
+    CHARGERS("Chargers", "chargers"), CAMERAS("Speed cameras", "cams"), REPORTS("Road reports", "reports"), CLOSURES("Road closures", "closures"),
     PLACES("Shops and places", "poi_r1"), TRANSIT("Bus stops and stations", "poi_transit"), BUILDINGS("3D buildings", "building-3d"),
 }
 
@@ -22,6 +22,8 @@ data class Settings(
     val avoidTolls: Boolean = false, val avoidMotorways: Boolean = false, val avoidFerries: Boolean = false,
     val voice: Boolean = true, val cameraAlerts: Boolean = true, val reportAlerts: Boolean = true,
     val theme: Int = 0, val tomtomKey: String = "", val ocmKey: String = "", val reportsUrl: String = "",
+    /** National Highways key, for live road closures. */
+    val highwaysKey: String = "",
     /** Map icons switched off, by [MapIcon] name. */
     val hidden: Set<String> = setOf(MapIcon.TRANSIT.name, MapIcon.PLACES.name),
 ) {
@@ -48,7 +50,7 @@ object Store {
             p.getFloat("factor", 1f).toDouble(), p.getInt("minKw", d.minKw), p.getBoolean("tesla", false), p.getStringSet("preferred", emptySet())!!.toSet(),
             p.getBoolean("noTolls", false), p.getBoolean("noMotorways", false), p.getBoolean("noFerries", false),
             p.getBoolean("voice", true), p.getBoolean("camAlerts", true), p.getBoolean("repAlerts", true),
-            p.getInt("theme", 0), p.getString("tt", "")!!, p.getString("ocm", "")!!, p.getString("reportsUrl", "")!!, p.getStringSet("hidden", d.hidden)!!.toSet())
+            p.getInt("theme", 0), p.getString("tt", "")!!, p.getString("ocm", "")!!, p.getString("reportsUrl", "")!!, p.getString("nh", "")!!, p.getStringSet("hidden", d.hidden)!!.toSet())
         home.value = place(p.getString("home", null)); work.value = place(p.getString("work", null))
         recents.value = places(p.getString("recents", null)); saved.value = places(p.getString("saved", null))
     }
@@ -59,7 +61,7 @@ object Store {
             .putFloat("factor", s.factor.toFloat()).putInt("minKw", s.minKw).putBoolean("tesla", s.tesla).putStringSet("preferred", s.preferred)
             .putBoolean("noTolls", s.avoidTolls).putBoolean("noMotorways", s.avoidMotorways).putBoolean("noFerries", s.avoidFerries)
             .putBoolean("voice", s.voice).putBoolean("camAlerts", s.cameraAlerts).putBoolean("repAlerts", s.reportAlerts)
-            .putInt("theme", s.theme).putString("tt", s.tomtomKey).putString("ocm", s.ocmKey).putString("reportsUrl", s.reportsUrl).putStringSet("hidden", s.hidden).apply()
+            .putInt("theme", s.theme).putString("tt", s.tomtomKey).putString("ocm", s.ocmKey).putString("reportsUrl", s.reportsUrl).putString("nh", s.highwaysKey).putStringSet("hidden", s.hidden).apply()
     }
 
     fun setHome(x: Place?) { home.value = x; put("home", x?.json()?.toString()) }

@@ -187,7 +187,7 @@ object Nav {
             }
         }
         alerts(p, head, mps)
-        if (now - lastReports > 60_000) { lastReports = now; scope.launch { Reports.refresh(p) } }
+        if (now - lastReports > 60_000) { lastReports = now; scope.launch { Reports.refresh(p) }; scope.launch { runCatching { Closures.refresh() }.onFailure { if (it is CancellationException) throw it }; checkClosures() } }
     }
 
     /** Battery now while plugged in, from the time spent and the car's charging curve. */
@@ -281,6 +281,13 @@ object Nav {
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { lastRetry = now + 8000; set { it.copy(rerouting = false, error = if (e is PlanError) e.friendly() else "Couldn't update the route. Still trying.") } }
         }
+    }
+
+    /** A road closed since setting off: go round it if there is a way, and say so once if there isn't. */
+    private fun checkClosures() {
+        val st = state.value; val t = st.trip ?: return; if (st.mode != Mode.DRIVING || st.rerouting || t.route.shut || Store.settings.value.tomtomKey.isNotBlank()) return
+        val b = Closures.blocking(t.route, fromKm = st.alongKm + 0.5).firstOrNull() ?: return
+        replan("${b.closure.label} is closed ahead. Finding a way round.")
     }
 
     private fun refreshTraffic() {

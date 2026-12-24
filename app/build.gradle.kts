@@ -14,9 +14,11 @@ android {
         applicationId = "uk.sealnav"
         minSdk = 29
         targetSdk = 36
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 101
+        versionName = "1.0.1"
         // Address of the community report server. Empty: reports stay on this phone.
+        buildConfigField("String", "HIGHWAYS_KEY", "\"${providers.gradleProperty("highwaysKey").getOrElse("")}\"")
+        buildConfigField("String", "HIGHWAYS_URL", "\"${providers.gradleProperty("highwaysUrl").getOrElse("https://api.data.nationalhighways.co.uk")}\"")
         buildConfigField("String", "REPORTS_URL", "\"${providers.gradleProperty("reportsUrl").getOrElse("")}\"")
     }
     signingConfigs {
@@ -60,3 +62,7 @@ dependencies {
     testImplementation("androidx.car.app:app-testing:1.7.0")
     testImplementation("org.robolectric:robolectric:4.16")
 }
+
+// The policy shown in the app is the same file that goes on the web
+val privacyAsset = tasks.register<Copy>("privacyAsset") { from(rootProject.file("store/privacy-policy.html")); into(layout.projectDirectory.dir("src/main/assets")); rename { "privacy.html" } }
+tasks.named("preBuild") { dependsOn(privacyAsset) }

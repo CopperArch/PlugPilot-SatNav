@@ -4,7 +4,7 @@ Sat nav for the BYD Seal: live map, spoken turn-by-turn directions, speed limits
 
 ## Install on the phone
 1. Uninstall the old SealNav first. It was signed with a different key, so Android won't update over it.
-2. Copy `SealNav-1.0.0.apk` to the phone, open it and allow the install.
+2. Copy `SealNav-1.0.1.apk` to the phone, open it and allow the install.
 3. Allow precise location, then tap the battery at the top and set today's charge.
 
 ## Android Auto
@@ -17,7 +17,8 @@ Without that, the phone app still works by itself in a holder.
 - 4,855 sites have live data. It comes from operators' open data (required by the Public Charge Point Regulations 2023), gathered by the volunteer project OEVM: status about hourly, prices daily. InstaVolt and Gridserve need an agreement or a key, so their sites show plug details only.
 
 ## Optional keys (Settings)
-- TomTom: live traffic. Without it, times ignore traffic.
+- National Highways (standard, free key from developer.data.nationalhighways.co.uk, "Road and Lane Closures"): live and planned closures on England's motorways and major A roads. Shown on the map, and full closures are routed around, before and during a trip. It has no traffic speeds.
+- TomTom (optional, free key): live traffic delays. Without it, times ignore traffic.
 - Open Charge Map: adds newest sites on a route, and details for chargers without live data.
 
 ## Road reports between phones

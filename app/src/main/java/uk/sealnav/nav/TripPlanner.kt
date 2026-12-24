@@ -28,6 +28,7 @@ class Option(val route: Route, val draft: Plan, val energy: EnergyProfile, val c
 object TripPlanner {
     suspend fun options(from: Pt, heading: Double?, dest: Place, soc: Double, s: Settings, alternatives: Int = 2): List<Option> = coroutineScope {
         if (metres(from, dest.pos) < 40) throw PlanError("You're already there.")
+        runCatching { Closures.refresh() }.onFailure { if (it is CancellationException) throw it }
         val routes = Routing.routes(listOf(Via(from, heading), Via(dest.pos)), prefs(s), s.tomtomKey, alternatives)
         val weather = async { runCatching { Routing.conditions(routes[0]) }.getOrDefault(Conditions()) }
         val live = async { runCatching { Pois.live(routes[0], s.ocmKey) }.getOrDefault(emptyList()) }

@@ -128,7 +128,7 @@ class PreviewScreen(c: CarContext, private val map: CarMap) : Screen(c) {
         s.options.take(3).forEach { o ->
             val t = SpannableString("  · ${(o.trip?.route ?: o.route).let { miles(it.km * 1000) }}"); t.setSpan(DurationSpan.create((o.totalMin * 60).toLong()), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
             val end = o.trip?.plan?.arrivePercent ?: o.draft.arrivePercent
-            l.addItem(Row.Builder().setTitle(t).addText(if (o.stops.isEmpty()) "No charging · arrive $end%" else "${o.stops.size} ${if (o.stops.size == 1) "stop" else "stops"}, ${o.stops.sumOf { it.minutes }} min: ${o.stops.joinToString(", ") { it.charger.operator.ifBlank { it.charger.name } }} · arrive $end%").build()) }
+            l.addItem(Row.Builder().setTitle(t).addText((o.trip?.route ?: o.route).note.let { if (it.isEmpty()) "" else "$it · " } + if (o.stops.isEmpty()) "No charging · arrive $end%" else "${o.stops.size} ${if (o.stops.size == 1) "stop" else "stops"}, ${o.stops.sumOf { it.minutes }} min: ${o.stops.joinToString(", ") { it.charger.operator.ifBlank { it.charger.name } }} · arrive $end%").build()) }
         return b.setItemList(l.build()).setNavigateAction(Action.Builder().setTitle(if (s.confirming) "Checking chargers" else "Start").setOnClickListener { if (!Nav.state.value.confirming) Nav.start() }.build()).build()
     }
 }
