@@ -24,6 +24,11 @@ Without that, the phone app still works by itself in a holder.
 ## Road reports between phones
 `server/` is a small report server (Python, no dependencies): `docker compose up -d` in that folder, behind an https tunnel or proxy that points at `server/run/reports.sock`. It has no network of its own, sees one data folder (`SEALNAV_DATA` in `server/.env`) and deletes every report within 12 hours. Put the address in Settings > Report server, or build with `-PreportsUrl=https://...`. Until then reports stay on the phone that made them. Waze does not share its reports, so only Plug Pilot drivers' reports appear.
 
+## Where things are
+- `app/src/main/java/uk/sealnav/`: `core` (cars, energy, charging plans), `data` (roads, closures, chargers, reports, settings), `nav` (the trip in progress, voice), `map`, `ui` (phone screens, one file each), `car` (Android Auto).
+- `server/` report server, `store/` Google Play listing, pictures and logo, `tools/` scripts that build the charger and map data.
+- The app's internal ID is still `uk.sealnav`, so updates install over older versions.
+
 ## Build
 JDK 17 and Android SDK 36. `./gradlew :app:assembleRelease` needs `keystore.properties` (kept outside the project; never commit it).
 - Tests: `./gradlew :app:testDebugUnitTest`, add `-Plive` for real roads and chargers; `python3 server/test_reports.py`.

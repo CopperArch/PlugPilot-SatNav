@@ -21,55 +21,162 @@ enum class Kind(val label: String, val spoken: String, val minutes: Int) {
     CHARGER("Charger fault", "Charger fault reported here", 720),
 }
 
-data class Report(val id: String, val kind: Kind, val pos: Pt, val heading: Int?, val until: Long, val votes: Int, val mine: Boolean, val shared: Boolean)
+data class Report(
+    val id: String,
+    val kind: Kind,
+    val pos: Pt,
+    val heading: Int?,
+    val until: Long,
+    val votes: Int,
+    val mine: Boolean,
+    val shared: Boolean,
+)
 
-/** Community reports. Shared through the report server when one is set, otherwise kept on this phone. */
+/**
+ * Community reports. Shared through the report server when one is set, otherwise kept on this
+ * phone.
+ */
 object Reports {
     val all = MutableStateFlow<List<Report>>(emptyList())
-    private var local = listOf<Report>(); private var remote = listOf<Report>()
+    private var local = listOf<Report>()
+    private var remote = listOf<Report>()
     private val hidden = HashSet<String>()
-    private val now get() = System.currentTimeMillis()
+    private val now
+        get() = System.currentTimeMillis()
 
-    private fun url() = Store.settings.value.reportsUrl.ifBlank { BuildConfig.REPORTS_URL }.trim().trimEnd('/')
-    val sharing get() = url().startsWith("https://") || (BuildConfig.DEBUG && url().startsWith("http://"))
+    private fun url() =
+        Store.settings.value.reportsUrl.ifBlank { BuildConfig.REPORTS_URL }.trim().trimEnd('/')
 
-    @Synchronized private fun publish() {
-        local = local.filter { it.until > now }; remote = remote.filter { it.until > now }
-        all.value = (remote + local.filter { l -> remote.none { it.id == l.id } }).filter { it.id !in hidden }
+    val sharing
+        get() = url().startsWith("https://") || (BuildConfig.DEBUG && url().startsWith("http://"))
+
+    @Synchronized
+    private fun publish() {
+        local = local.filter { it.until > now }
+        remote = remote.filter { it.until > now }
+        all.value =
+            (remote + local.filter { l -> remote.none { it.id == l.id } }).filter {
+                it.id !in hidden
+            }
     }
 
     fun init() {
-        local = runCatching { parse(JSONArray(Store.text("reports") ?: "[]"), false) }.getOrDefault(emptyList()); publish()
+        local =
+            runCatching { parse(JSONArray(Store.text("reports") ?: "[]"), false) }
+                .getOrDefault(emptyList())
+        publish()
     }
 
-    @Synchronized private fun save() = Store.put("reports", JSONArray(local.map {
-        JSONObject().put("id", it.id).put("kind", it.kind.name).put("lat", it.pos.lat).put("lon", it.pos.lon).put("heading", it.heading ?: JSONObject.NULL)
-            .put("until", it.until / 1000).put("votes", it.votes).put("mine", true) }).toString())
+    @Synchronized
+    private fun save() =
+        Store.put(
+            "reports",
+            JSONArray(
+                    local.map {
+                        JSONObject()
+                            .put("id", it.id)
+                            .put("kind", it.kind.name)
+                            .put("lat", it.pos.lat)
+                            .put("lon", it.pos.lon)
+                            .put("heading", it.heading ?: JSONObject.NULL)
+                            .put("until", it.until / 1000)
+                            .put("votes", it.votes)
+                            .put("mine", true)
+                    }
+                )
+                .toString(),
+        )
 
     /** Returns true when other drivers can see it. */
     suspend fun add(kind: Kind, pos: Pt, heading: Int?): Boolean {
-        val r = Report("local-${java.util.UUID.randomUUID()}", kind, pos, heading, now + kind.minutes * 60_000L, 0, mine = true, shared = false)
-        synchronized(this) { local = local + r }; publish(); save()
+        val r =
+            Report(
+                "local-${java.util.UUID.randomUUID()}",
+                kind,
+                pos,
+                heading,
+                now + kind.minutes * 60_000L,
+                0,
+                mine = true,
+                shared = false,
+            )
+        synchronized(this) { local = local + r }
+        publish()
+        save()
         if (!sharing) return false
         return try {
-            val o = JSONObject(Net.get(url() + "/reports", JSONObject().put("kind", kind.name).put("lat", pos.lat).put("lon", pos.lon)
-                .put("heading", heading ?: JSONObject.NULL).toString(), headers = auth(), timeoutMs = 8000))
-            synchronized(this) { local = local - r; remote = remote.filter { it.id != o.getString("id") } + parse(JSONArray().put(o), true) }; publish(); save(); true
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            val o =
+                JSONObject(
+                    Net.get(
+                        url() + "/reports",
+                        JSONObject()
+                            .put("kind", kind.name)
+                            .put("lat", pos.lat)
+                            .put("lon", pos.lon)
+                            .put("heading", heading ?: JSONObject.NULL)
+                            .toString(),
+                        headers = auth(),
+                        timeoutMs = 8000,
+                    )
+                )
+            synchronized(this) {
+                local = local - r
+                remote =
+                    remote.filter { it.id != o.getString("id") } + parse(JSONArray().put(o), true)
+            }
+            publish()
+            save()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /** Still there, or gone. */
     suspend fun vote(r: Report, there: Boolean) {
-        if (!there) { hidden.add(r.id); if (!r.shared) { synchronized(this) { local = local.filter { it.id != r.id } }; save() }; publish() }
-        if (r.shared && sharing) runCatching { Net.get(url() + "/reports/${Net.enc(r.id)}/vote", JSONObject().put("there", there).toString(), headers = auth(), timeoutMs = 8000) }
+        if (!there) {
+            hidden.add(r.id)
+            if (!r.shared) {
+                synchronized(this) { local = local.filter { it.id != r.id } }
+                save()
+            }
+            publish()
+        }
+        if (r.shared && sharing)
+            runCatching {
+                Net.get(
+                    url() + "/reports/${Net.enc(r.id)}/vote",
+                    JSONObject().put("there", there).toString(),
+                    headers = auth(),
+                    timeoutMs = 8000,
+                )
+            }
     }
 
     suspend fun refresh(near: Pt) {
-        if (!sharing) { publish(); return }
+        if (!sharing) {
+            publish()
+            return
+        }
         try {
-            val a = JSONObject(Net.get(url() + "/reports?lat=${rough(near.lat)}&lon=${rough(near.lon)}&km=60", headers = auth(), timeoutMs = 8000, retries = 0)).getJSONArray("reports")
+            val a =
+                JSONObject(
+                        Net.get(
+                            url() + "/reports?lat=${rough(near.lat)}&lon=${rough(near.lon)}&km=60",
+                            headers = auth(),
+                            timeoutMs = 8000,
+                            retries = 0,
+                        )
+                    )
+                    .getJSONArray("reports")
             synchronized(this) { remote = parse(a, true) }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { /* keep the last list */ }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            /* keep the last list */
+        }
         publish()
     }
 
@@ -79,11 +186,21 @@ object Reports {
     /** A random id made on this phone. It stops double votes and is not linked to the person. */
     private fun auth() = mapOf("X-Device" to Store.deviceId)
 
-    private fun parse(a: JSONArray, shared: Boolean): List<Report> = (0 until a.length()).mapNotNull { i ->
-        val o = a.getJSONObject(i); val k = Kind.entries.firstOrNull { it.name == o.str("kind") } ?: return@mapNotNull null
-        Report(o.getString("id"), k, Pt(o.getDouble("lat"), o.getDouble("lon")), if (o.isNull("heading")) null else o.getInt("heading"),
-            o.getLong("until") * 1000, o.optInt("votes"), o.optBoolean("mine"), shared)
-    }
+    private fun parse(a: JSONArray, shared: Boolean): List<Report> =
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.getJSONObject(i)
+            val k = Kind.entries.firstOrNull { it.name == o.str("kind") } ?: return@mapNotNull null
+            Report(
+                o.getString("id"),
+                k,
+                Pt(o.getDouble("lat"), o.getDouble("lon")),
+                if (o.isNull("heading")) null else o.getInt("heading"),
+                o.getLong("until") * 1000,
+                o.optInt("votes"),
+                o.optBoolean("mine"),
+                shared,
+            )
+        }
 
     fun near(p: Pt, m: Double) = all.value.filter { metres(p, it.pos) < m }
 }

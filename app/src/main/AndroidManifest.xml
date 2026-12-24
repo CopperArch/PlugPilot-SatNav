@@ -11,15 +11,15 @@
   <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL"/>
   <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
-  <application android:name=".SealApp" android:label="Plug Pilot SatNav" android:icon="@mipmap/ic_launcher" android:theme="@style/Seal" android:allowBackup="false" android:networkSecurityConfig="@xml/network" android:enableOnBackInvokedCallback="true">
-    <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+  <application android:name=".PlugPilotApp" android:label="Plug Pilot SatNav" android:icon="@mipmap/ic_launcher" android:theme="@style/PlugPilot" android:allowBackup="false" android:networkSecurityConfig="@xml/network" android:enableOnBackInvokedCallback="true">
+    <activity android:name=".ui.MainActivity" android:label="Plug Pilot" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="geo"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="google.navigation"/></intent-filter>
     </activity>
     <service android:name=".nav.NavService" android:exported="false" android:foregroundServiceType="location"/>
-    <service android:name=".car.SealCarService" android:exported="true" android:foregroundServiceType="location">
+    <service android:name=".car.PlugPilotCarService" android:exported="true" android:foregroundServiceType="location">
       <intent-filter><action android:name="androidx.car.app.CarAppService"/><category android:name="androidx.car.app.category.NAVIGATION"/></intent-filter>
     </service>
     <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>

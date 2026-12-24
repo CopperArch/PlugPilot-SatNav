@@ -1,1 +1,1 @@
--keep class uk.sealnav.car.SealCarService { *; }
+-keep class uk.sealnav.car.PlugPilotCarService { *; }
