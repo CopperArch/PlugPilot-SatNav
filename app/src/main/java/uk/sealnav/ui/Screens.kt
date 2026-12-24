@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
@@ -112,6 +113,6 @@ private val soft @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 @Composable private fun PrivacyScreen(close: () -> Unit) = androidx.compose.ui.window.Dialog(close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
     Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding()) {
         TextButton(close, Modifier.padding(horizontal = 8.dp)) { Text("Close") }
-        androidx.compose.ui.viewinterop.AndroidView({ c -> android.webkit.WebView(c).apply { loadUrl("file:///android_asset/privacy.html") } }, Modifier.fillMaxSize())
+        androidx.compose.ui.viewinterop.AndroidView({ c -> android.webkit.WebView(c).apply { setBackgroundColor(0); loadUrl("file:///android_asset/privacy.html") } }, Modifier.fillMaxWidth().weight(1f).clipToBounds())
     } }
 }
