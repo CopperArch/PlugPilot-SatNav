@@ -1,0 +1,11 @@
+services:
+  sealnav-reports:
+    build: .
+    container_name: sealnav-reports
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    ports: ["127.0.0.1:8790:8790"]
+    volumes: ["./data:/data"]

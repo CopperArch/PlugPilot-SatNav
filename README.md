@@ -1,0 +1,33 @@
+# SealNav
+
+Sat nav for the BYD Seal: live map, spoken turn-by-turn directions, speed limits and camera warnings, Tesla-style charging plans, Waze-style road reports, on the phone and on Android Auto.
+
+## Install on the phone
+1. Uninstall the old SealNav first. It was signed with a different key, so Android won't update over it.
+2. Copy `SealNav-1.0.0.apk` to the phone, open it and allow the install.
+3. Allow precise location, then tap the battery at the top and set today's charge.
+
+## Android Auto
+Android Auto only shows navigation apps that came from a trusted source such as Google Play. Its "Unknown sources" developer setting does not cover this kind of app (developer.android.com/training/cars/testing). The proper way for a private app is a Google Play developer account with **Internal App Sharing** or an **internal test track**: upload the app, open the link on the phone, install it from there. Neither needs a public listing.
+Without that, the phone app still works by itself in a holder.
+
+## Chargers
+- 6,276 UK rapid CCS sites are built in, so planning works from saved data.
+- Tapping a charger shows plugs, power, how many are free, the price, and the cost to charge this car. It is fetched again on every opening and every 3 minutes while open.
+- 4,855 sites have live data. It comes from operators' open data (required by the Public Charge Point Regulations 2023), gathered by the volunteer project OEVM: status about hourly, prices daily. InstaVolt and Gridserve need an agreement or a key, so their sites show plug details only.
+
+## Optional keys (Settings)
+- TomTom: live traffic. Without it, times ignore traffic.
+- Open Charge Map: adds newest sites on a route, and details for chargers without live data.
+
+## Road reports between phones
+`server/` is a small report server (Python, no dependencies): `docker compose up -d` in that folder, behind an https address. Put the address in Settings > Report server, or build with `-PreportsUrl=https://...`. Until then reports stay on the phone that made them. Waze does not share its reports, so only SealNav drivers' reports appear.
+
+## Build
+JDK 17 and Android SDK 36. `./gradlew :app:assembleRelease` needs `keystore.properties` (kept outside the project; never commit it).
+- Tests: `./gradlew :app:testDebugUnitTest`, add `-Plive` for real roads and chargers; `python3 server/test_reports.py`.
+- `cartest` build type: runs the car screens on an Android Automotive emulator.
+- Fresh charger data: `tools/build_data.py`, then `tools/add_details.py` (each file says how).
+
+## Data credits
+OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap, Valhalla/FOSSGIS, Photon, postcodes.io, Open-Meteo, Open Charge Map (CC BY 4.0), charge point operators and National Chargepoint Registry (OGL v3.0), OEVM.

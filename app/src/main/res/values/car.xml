@@ -1,0 +1,3 @@
+<resources>
+  <style name="CarTheme"><item name="carColorPrimary">#FF0B6E63</item><item name="carColorPrimaryDark">#FF0A4F48</item><item name="carColorSecondary">#FF1A6DFF</item><item name="carColorSecondaryDark">#FF1757C8</item></style>
+</resources>

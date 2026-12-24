@@ -1,0 +1,7 @@
+<resources>
+  <style name="Seal" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/window</item>
+    <item name="android:windowSplashScreenBackground" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="31">#0B1F33</item>
+  </style>
+  <color name="window">#121821</color>
+</resources>
