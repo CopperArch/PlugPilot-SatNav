@@ -24,6 +24,8 @@ data class Settings(
     val theme: Int = 0, val tomtomKey: String = "", val ocmKey: String = "", val reportsUrl: String = "",
     /** National Highways key, for live road closures. */
     val highwaysKey: String = "",
+    /** False until the driver says which car they have. */
+    val carChosen: Boolean = false,
     /** Map icons switched off, by [MapIcon] name. */
     val hidden: Set<String> = setOf(MapIcon.TRANSIT.name, MapIcon.PLACES.name),
 ) {
@@ -50,10 +52,13 @@ object Store {
             p.getFloat("factor", 1f).toDouble(), p.getInt("minKw", d.minKw), p.getBoolean("tesla", false), p.getStringSet("preferred", emptySet())!!.toSet(),
             p.getBoolean("noTolls", false), p.getBoolean("noMotorways", false), p.getBoolean("noFerries", false),
             p.getBoolean("voice", true), p.getBoolean("camAlerts", true), p.getBoolean("repAlerts", true),
-            p.getInt("theme", 0), p.getString("tt", "")!!, p.getString("ocm", "")!!, p.getString("reportsUrl", "")!!, p.getString("nh", "")!!, p.getStringSet("hidden", d.hidden)!!.toSet())
+            p.getInt("theme", 0), p.getString("tt", "")!!, p.getString("ocm", "")!!, p.getString("reportsUrl", "")!!, p.getString("nh", "")!!, p.getBoolean("carChosen", p.contains("carId")), p.getStringSet("hidden", d.hidden)!!.toSet())
         home.value = place(p.getString("home", null)); work.value = place(p.getString("work", null))
         recents.value = places(p.getString("recents", null)); saved.value = places(p.getString("saved", null))
     }
+
+    /** A different car starts again from standard consumption. */
+    fun choose(c: Car) = update { it.copy(carId = c.id, carChosen = true, factor = if (c.id == it.carId) it.factor else 1.0) }
 
     fun update(f: (Settings) -> Settings) {
         val s = f(settings.value); settings.value = s
@@ -61,7 +66,7 @@ object Store {
             .putFloat("factor", s.factor.toFloat()).putInt("minKw", s.minKw).putBoolean("tesla", s.tesla).putStringSet("preferred", s.preferred)
             .putBoolean("noTolls", s.avoidTolls).putBoolean("noMotorways", s.avoidMotorways).putBoolean("noFerries", s.avoidFerries)
             .putBoolean("voice", s.voice).putBoolean("camAlerts", s.cameraAlerts).putBoolean("repAlerts", s.reportAlerts)
-            .putInt("theme", s.theme).putString("tt", s.tomtomKey).putString("ocm", s.ocmKey).putString("reportsUrl", s.reportsUrl).putString("nh", s.highwaysKey).putStringSet("hidden", s.hidden).apply()
+            .putInt("theme", s.theme).putString("tt", s.tomtomKey).putString("ocm", s.ocmKey).putString("reportsUrl", s.reportsUrl).putString("nh", s.highwaysKey).putBoolean("carChosen", s.carChosen).putStringSet("hidden", s.hidden).apply()
     }
 
     fun setHome(x: Place?) { home.value = x; put("home", x?.json()?.toString()) }

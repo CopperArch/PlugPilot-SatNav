@@ -284,9 +284,10 @@ object Nav {
     }
 
     /** A road closed since setting off: go round it if there is a way, and say so once if there isn't. */
-    private fun checkClosures() {
+    private suspend fun checkClosures() {
         val st = state.value; val t = st.trip ?: return; if (st.mode != Mode.DRIVING || st.rerouting || t.route.shut || Store.settings.value.tomtomKey.isNotBlank()) return
-        val b = Closures.blocking(t.route, fromKm = st.alongKm + 0.5).firstOrNull() ?: return
+        val b = withContext(Dispatchers.Default) { Closures.blocking(t.route, fromKm = st.alongKm + 0.5) }.firstOrNull() ?: return
+        if (state.value.trip !== t || state.value.mode != Mode.DRIVING) return
         replan("${b.closure.label} is closed ahead. Finding a way round.")
     }
 

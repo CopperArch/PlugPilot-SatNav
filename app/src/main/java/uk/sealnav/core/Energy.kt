@@ -3,15 +3,19 @@ package uk.sealnav.core
 import kotlin.math.*
 
 /**
- * Physics estimate, not BYD data. [fit] scales the result to published real-world range and
+ * Physics estimate, not makers' data. [fit] scales the result to published real-world range and
  * the app then learns each driver's own factor from the battery readings they enter.
  */
-data class Car(val id: String, val name: String, val usableKwh: Double, val maxKw: Double, val massKg: Double, val fit: Double) {
-    /** Approximate taper: about 37 minutes from 10 to 80 percent on a 150 kW charger. */
+data class Car(val id: String, val make: String, val model: String, val usableKwh: Double, val maxKw: Double, val massKg: Double, val fit: Double, val pace: Double = 1.0) {
+    /** Battery size as drivers write it: "82.5 kWh". */
+    val size get() = "${"%.1f".format(usableKwh).removeSuffix(".0")} kWh"
+    val name get() = if (model.startsWith(make)) model else "$make $model"
+
+    /** Approximate taper. A [pace] of 1 is about 37 minutes from 10 to 80 percent on a 150 kW charger. */
     fun chargeKw(soc: Double, chargerKw: Double, tempC: Double = 15.0): Double {
         val car = when { soc < 50 -> 125.0; soc < 70 -> 95.0; soc < 80 -> 70.0; soc < 90 -> 45.0; else -> 20.0 }
         val cold = if (tempC >= 12) 1.0 else (1 - (12 - tempC) * 0.015).coerceAtLeast(0.65)
-        return minOf(car * cold, maxKw, chargerKw * 0.96)
+        return minOf(car * pace * cold, maxKw, chargerKw * 0.96)
     }
 
     fun minutes(from: Int, to: Int, chargerKw: Double, tempC: Double = 15.0) =
@@ -32,11 +36,6 @@ data class Car(val id: String, val name: String, val usableKwh: Double, val maxK
     /** Net kWh for climbing; descents return part of it. */
     fun climbKwh(m: Double): Double = massKg * 9.81 * m / 3.6e6 * (if (m > 0) 1 / 0.88 else 0.7)
 }
-
-val CARS = listOf(
-    Car("awd", "Seal Excellence AWD", 82.5, 150.0, 2335.0, 1.20),
-    Car("rwd", "Seal Design RWD", 82.5, 150.0, 2205.0, 1.10),
-)
 
 data class Conditions(val tempC: Double = 10.0, val windKmh: Double = 0.0, val windFromDeg: Double = 0.0, val known: Boolean = false)
 

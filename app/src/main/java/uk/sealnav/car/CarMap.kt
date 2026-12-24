@@ -41,7 +41,7 @@ class CarMap(private val car: CarContext, private val life: Lifecycle) : Surface
     override fun onSurfaceAvailable(c: SurfaceContainer) {
         val s = c.surface ?: return; if (c.width <= 0 || c.height <= 0) return
         close(); width = c.width; height = c.height; val dpi = c.dpi.coerceAtLeast(120); scale = dpi / 160f
-        val d = car.getSystemService(DisplayManager::class.java).createVirtualDisplay("SealNav", width, height, dpi, s, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY) ?: return
+        val d = car.getSystemService(DisplayManager::class.java).createVirtualDisplay("Plug Pilot", width, height, dpi, s, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY) ?: return
         display = d; SealApp.maps(car)
         val p = Presentation(car, d.display); show = p; val ctx = p.context
         val at = Nav.state.value.pos ?: Pt(53.0, -1.8)

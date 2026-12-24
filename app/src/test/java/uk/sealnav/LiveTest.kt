@@ -48,14 +48,26 @@ class LiveTest {
     /** A made-up closure on a real motorway: the route must go round it, and only on the side that is shut. */
     @Test fun goesRoundClosure() = runBlocking {
         val a = Via(Pt(53.8, -1.55)); val b = Via(Pt(53.38, -1.47)); val r = Routing.valhalla(listOf(a, b), Prefs())[0]; val now = System.currentTimeMillis(); val mid = r.km / 2
-        val c = listOf(Closure("t", "M1", "Carriageway closed", true, listOf(r.slice(mid, mid + 5)), now - 60_000, null, false))
+        val c = listOf(Closure("t", "M1", "Carriageway closed", listOf(Stretch(r.slice(mid, mid + 5), true)), now - 60_000, null, false))
         assertEquals(1, Closures.blocking(r, now, c).size); val back = Routing.valhalla(listOf(b, a), Prefs())[0]; assertTrue("other side", Closures.blocking(back, now, c).isEmpty())
         val n = Closures.around(now, c) { Routing.valhalla(listOf(a, b), Prefs(), 0, it) }[0]
         println("closure: ${r.km.toInt()} km ${duration(r.minutes)} -> ${n.km.toInt()} km ${duration(n.minutes)}, ${n.note}"); assertFalse(n.shut); assertTrue(Closures.blocking(n, now, c).isEmpty()); assertEquals("Avoids closure on M1", n.note)
     }
-    /** Real closures, when a key is given in NH_KEY. */
-    @Test fun realClosures() = runBlocking { val k = System.getenv("NH_KEY") ?: ""; assumeTrue(k.isNotEmpty()); Store.settings.value = Settings(highwaysKey = k); Closures.refresh(); val c = Closures.all.value
-        println("closures ${c.size}, full ${c.count { it.full }}, live ${c.count { !it.planned }}"); assertTrue(c.isNotEmpty()) }
+    /** Real closures, when a key is given in NH_KEY: each big one must be found on the road it is on, not on the other side, and be avoided. */
+    @Test fun realClosures() = runBlocking { val k = System.getenv("NH_KEY") ?: ""; assumeTrue(k.isNotEmpty()); Store.settings.value = Settings(highwaysKey = k); val t0 = System.nanoTime(); Closures.refresh(); val c = Closures.all.value
+        println("closures ${c.size}, with a full stretch ${c.count { it.full }}, live ${c.count { !it.planned }}, ${(System.nanoTime() - t0) / 1000000} ms"); assertTrue(c.isNotEmpty())
+        val big = c.filter { it.full }.distinctBy { it.text }.mapNotNull { x -> x.stretches.filter { it.full && !it.slip && !it.both }.maxByOrNull { Route(it.points, emptyList(), 0.0).km }?.let { x to it } }.filter { Route(it.second.points, emptyList(), 0.0).km > 0.4 }.take(7)
+        for ((x, p) in big) { val l = Route(p.points, emptyList(), 0.0); val at = maxOf(System.currentTimeMillis(), x.start)
+            val a = Via(l.pointAt(0.0), l.bearingAt(0.05)); val b = Via(l.pointAt(l.km), l.bearingAt(l.km - 0.05)); val r = Routing.valhalla(listOf(a, b), Prefs())[0]
+            val hit = Closures.blocking(r, at, listOf(x)); println("${x.text.take(80)}: piece ${"%.1f".format(l.km)} km, found ${hit.size}, ${java.time.Instant.ofEpochMilli(x.start)} to ${x.end?.let { java.time.Instant.ofEpochMilli(it) }}"); assertEquals(x.text, 1, hit.size) }
+        // Whole trips past the named closures, both ways, as if driven while they are in force
+        for ((n, a, b) in listOf(Triple("M5 northbound Jct 31 to 30", Pt(50.531, -3.608), Pt(51.015, -3.10)), Triple("A38 northbound Cappers Lane", Pt(52.655, -1.86), Pt(52.80, -1.64)))) { val x = c.firstOrNull { it.text.startsWith(n) && it.full } ?: continue; val at = maxOf(System.currentTimeMillis(), x.start)
+            suspend fun go(p: Pt, q: Pt, avoid: List<Pt>) = Routing.valhalla(listOf(Via(p), Via(q)), Prefs(), 0, avoid)
+            val r = go(a, b, emptyList())[0]; val back = go(b, a, emptyList())[0]; val round = Closures.around(at, listOf(x)) { go(a, b, it) }[0]
+            val h = Closures.blocking(r, at, listOf(x)); println("$n: there blocked ${h.map { "%.1f-%.1f km".format(it.fromKm, it.toKm) }}, back blocked ${Closures.blocking(back, at, listOf(x)).size}; ${duration(r.minutes)} -> ${duration(round.minutes)} ${round.note}")
+            assertTrue(Closures.blocking(back, at, listOf(x)).isEmpty()); if (h.isNotEmpty()) { assertFalse(round.shut); assertTrue(Closures.blocking(round, at, listOf(x)).isEmpty()) } }
+        assertTrue(big.isNotEmpty())
+    }
     /** TomTom through the app's own code, when a key is given in TT_KEY. */
     @Test fun tomtomTraffic() = runBlocking { val k = System.getenv("TT_KEY") ?: ""; assumeTrue(k.isNotEmpty())
         for ((n, a, b) in listOf(Triple("Leeds to Sheffield", Pt(53.8, -1.55), Pt(53.38, -1.47)), Triple("Heathrow to Dartford", Pt(51.47, -0.45), Pt(51.446, 0.217)))) {

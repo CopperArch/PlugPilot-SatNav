@@ -8,7 +8,7 @@ DAY = dict(bg='#F2F4F7', home='#EAEDF2', green='#CFE8D2', wood='#C2E0C8', water=
 NIGHT = dict(bg='#121821', home='#151C27', green='#16291F', wood='#14261D', water='#0B2A43', sand='#262519', area='#19212D', road='#2B3647', case='#1B2431',
   major='#3B4A61', majorCase='#202B3A', mway='#5A7296', mwayCase='#2C3B52', rail='#2A3342', b='#1D2633', b3='#222D3C', text='#DCE4EF', soft='#94A1B4', halo='#0E141C', wtext='#5E9BC8', border='#46536A')
 def build(c, night):
-    s = copy.deepcopy(base); s['name'] = 'SealNav ' + ('night' if night else 'day'); keep = []
+    s = copy.deepcopy(base); s['name'] = 'Plug Pilot ' + ('night' if night else 'day'); keep = []
     s['sources'].pop('ne2_shaded', None)
     for l in s['layers']:
         i, p = l['id'], l.setdefault('paint', {}); sl = l.get('source-layer', '')

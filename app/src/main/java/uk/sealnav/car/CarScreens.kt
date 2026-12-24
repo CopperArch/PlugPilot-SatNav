@@ -91,7 +91,7 @@ class DriveScreen(c: CarContext, private val map: CarMap) : Screen(c) {
 }
 
 class PermissionScreen(c: CarContext, private val done: () -> Unit) : Screen(c) {
-    override fun onGetTemplate(): Template = MessageTemplate.Builder("SealNav needs your location to navigate. Allow it on your phone while parked.").setTitle("Location").setHeaderAction(Action.APP_ICON)
+    override fun onGetTemplate(): Template = MessageTemplate.Builder("Plug Pilot needs your location to navigate. Allow it on your phone while parked.").setTitle("Location").setHeaderAction(Action.APP_ICON)
         .addAction(Action.Builder().setTitle("Allow").setOnClickListener(ParkedOnlyOnClickListener.create { carContext.requestPermissions(listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) { ok, _ -> if (ok.isNotEmpty()) { done(); finish() } } }).build()).build()
 }
 
@@ -155,7 +155,7 @@ class ChargerScreen(c: CarContext, private val x: Charger) : Screen(c) {
         val from = if (s.soc < 75) s.soc.roundToInt() else 20
         p.addRow(Row.Builder().setTitle(price ?: if (busy) "Getting the price…" else "Price not published").apply { info.pence?.takeIf { it > 0 }?.let { addText("About ${chargeCost(Store.settings.value.car, from, 80, it)} from $from% to 80%") } }.build())
         info.plugs.take(rows - 2).forEach { g -> val f = g.free
-            p.addRow(Row.Builder().setTitle(g.type + if (g.kw > 0) " · ${g.kw.roundToInt()} kW" else "").addText(when { f == null -> if (g.count > 0) "${g.count} ${if (g.count == 1) "plug" else "plugs"}" else "Status not known"; f > 0 -> "$f of ${g.count} free"; g.broken == g.count -> "Out of order"; else -> "None free" } + if (g.fits) "" else " · doesn't fit your Seal").build()) }
+            p.addRow(Row.Builder().setTitle(g.type + if (g.kw > 0) " · ${g.kw.roundToInt()} kW" else "").addText(when { f == null -> if (g.count > 0) "${g.count} ${if (g.count == 1) "plug" else "plugs"}" else "Status not known"; f > 0 -> "$f of ${g.count} free"; g.broken == g.count -> "Out of order"; else -> "None free" } + if (g.fits) "" else " · doesn't fit your car").build()) }
         p.addRow(Row.Builder().setTitle(info.address.ifEmpty { x.address }.ifEmpty { x.name }).addText(info.statusAt?.let { "Status checked ${ago(it)}" } ?: if (busy) "Checking status…" else if (failed) "No connection" else "No live status").build())
         p.addAction(Action.Builder().setTitle(if (s.active) "Add stop" else "Go here").setFlags(Action.FLAG_PRIMARY).setOnClickListener { if (Nav.state.value.active) { Nav.addStop(x); screenManager.popToRoot() } else { screenManager.pop(); Nav.preview(Place(x.title, x.address, x.pos)) } }.build())
         return PaneTemplate.Builder(p.build()).setTitle(x.title).setHeaderAction(Action.BACK).build() }

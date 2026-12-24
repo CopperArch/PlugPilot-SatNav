@@ -134,7 +134,7 @@ class MapLayer(private val c: Context, private val map: MapLibreMap, private val
         }
         puck(s, st); route(s, st)
         val shut = Closures.all.value
-        if (shut !== drawnClosures) { drawnClosures = shut; val t = System.currentTimeMillis() + 3_600_000; s.set("closures", shut.filter { it.start < t }.flatMap { x -> x.lines.map { l -> line(l).also { it.addNumberProperty("s", if (x.full) 1 else 0) } } }) }
+        if (shut !== drawnClosures) { drawnClosures = shut; val t = System.currentTimeMillis() + 3_600_000; s.set("closures", shut.filter { it.start < t }.flatMap { x -> x.stretches.map { l -> line(l.points).also { it.addNumberProperty("s", if (l.full) 1 else 0) } } }) }
         val rep = Reports.all.value
         if (rep !== drawnReports) { drawnReports = rep; s.getSourceAs<GeoJsonSource>("reports")?.setGeoJson(FeatureCollection.fromFeatures(rep.map { r -> Feature.fromGeometry(r.pos.point(), JsonObject().apply { addProperty("i", r.kind.name) }) })) }
         camera(st)
@@ -227,13 +227,13 @@ class MapLayer(private val c: Context, private val map: MapLibreMap, private val
 
 val Kind.icon get() = when (this) {
     Kind.POLICE -> R.drawable.ic_local_police; Kind.VAN -> R.drawable.ic_airport_shuttle; Kind.STOPPED -> R.drawable.ic_car_repair; Kind.CRASH -> R.drawable.ic_car_crash
-    Kind.HAZARD -> R.drawable.ic_warning; Kind.TRAFFIC -> R.drawable.ic_traffic; Kind.CLOSED -> R.drawable.ic_block; Kind.CHARGER -> R.drawable.ic_ev_station
+    Kind.HAZARD -> R.drawable.ic_warning; Kind.OBSTRUCTION -> R.drawable.ic_barrier; Kind.TRAFFIC -> R.drawable.ic_traffic; Kind.CLOSED -> R.drawable.ic_block; Kind.CHARGER -> R.drawable.ic_ev_station
 }
 /** Brighter versions: car screens drop colours that lack contrast on black. */
-val Kind.carColour get() = when (this) { Kind.POLICE -> 0xFF6EA0FF.toInt(); Kind.VAN -> 0xFFB09CFF.toInt(); Kind.CRASH -> 0xFFFF6B70.toInt(); Kind.CLOSED -> 0xFFFF8F6B.toInt(); Kind.CHARGER -> 0xFF4FD6C2.toInt(); else -> colour }
+val Kind.carColour get() = when (this) { Kind.POLICE -> 0xFF6EA0FF.toInt(); Kind.VAN -> 0xFFB09CFF.toInt(); Kind.CRASH -> 0xFFFF6B70.toInt(); Kind.CLOSED -> 0xFFFF8F6B.toInt(); Kind.OBSTRUCTION -> 0xFFFFA45C.toInt(); Kind.CHARGER -> 0xFF4FD6C2.toInt(); else -> colour }
 val Kind.colour get() = when (this) {
     Kind.POLICE -> 0xFF2F6BFF.toInt(); Kind.VAN -> 0xFF7A5AF8.toInt(); Kind.STOPPED -> 0xFFF08A00.toInt(); Kind.CRASH -> 0xFFD92D3A.toInt()
-    Kind.HAZARD -> 0xFFE0A100.toInt(); Kind.TRAFFIC -> 0xFFE4572E.toInt(); Kind.CLOSED -> 0xFF8C1D2B.toInt(); Kind.CHARGER -> 0xFF5B6B7F.toInt()
+    Kind.HAZARD -> 0xFFE0A100.toInt(); Kind.OBSTRUCTION -> 0xFFB4541A.toInt(); Kind.TRAFFIC -> 0xFFE4572E.toInt(); Kind.CLOSED -> 0xFF8C1D2B.toInt(); Kind.CHARGER -> 0xFF5B6B7F.toInt()
 }
 fun Step.icon() = when (turn) {
     Turn.LEFT -> R.drawable.ic_turn_left; Turn.RIGHT -> R.drawable.ic_turn_right; Turn.SLIGHT_LEFT -> R.drawable.ic_turn_slight_left; Turn.SLIGHT_RIGHT -> R.drawable.ic_turn_slight_right

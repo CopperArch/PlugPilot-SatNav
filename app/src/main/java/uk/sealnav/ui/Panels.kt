@@ -64,7 +64,7 @@ private val soft @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable fun PermissionCard(request: () -> Unit) { val ctx = androidx.compose.ui.platform.LocalContext.current
     Panel(Modifier.fillMaxWidth()) { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Allow precise location", fontSize = 20.sp, fontWeight = FontWeight.Bold); Text("SealNav needs your position to give directions and warn you about cameras.", color = soft)
+        Logo(56.dp); Text("Allow precise location", fontSize = 20.sp, fontWeight = FontWeight.Bold); Text("Plug Pilot needs your position to give directions and warn you about cameras.", color = soft)
         Big("Allow location", R.drawable.ic_my_location, Modifier.fillMaxWidth(), onClick = request)
         TextButton({ ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))) }) { Text("Open phone settings") } } } }
 
@@ -106,8 +106,8 @@ enum class Loading { BUSY, DONE, NONE, FAILED }
     if (f != null) Text(if (f > 0) "$f of ${p.count} free" else if (p.broken == p.count) "Out of order" else "None free", color = if (f > 0) Teal else if (p.broken == p.count) Red else Amber, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     else if (p.count > 0) Text("${p.count} ${if (p.count == 1) "plug" else "plugs"}", fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
 
-/** What the plug means for the car, a Seal: CCS for rapid charging and Type 2 for slow. */
-private fun plugNote(p: Plug) = listOfNotNull(when (p.type) { "CCS" -> "Fits your Seal, rapid"; "Type 2" -> "Fits your Seal, slow (up to ${minOf(11, maxOf(7, p.kw.roundToInt()))} kW)"; else -> "Doesn't fit your Seal" }, if (p.broken in 1 until p.count) "${p.broken} out of order" else null).joinToString(" · ")
+/** What the plug means for the car: CCS for rapid charging and Type 2 for slow. */
+private fun plugNote(p: Plug) = listOfNotNull(when (p.type) { "CCS" -> "Fits your car, rapid"; "Type 2" -> "Fits your car, slow"; else -> "Doesn't fit your car" }, if (p.broken in 1 until p.count) "${p.broken} out of order" else null).joinToString(" · ")
 
 @Composable private fun CostBox(c: Charger, info: ChargerInfo, state: Loading, st: NavState, car: Car) { val main = (info.ccs.ifEmpty { info.plugs }).firstOrNull { it.price.isNotEmpty() }; var all by remember(c.id) { mutableStateOf(false) }
     val p = info.pence
@@ -292,7 +292,7 @@ fun headline(s: Step): String = when {
 
 // ---- Dialogs ----
 
-@Composable fun BatteryDialog(st: NavState, close: () -> Unit) = PercentDialog("Battery now", "Copy the figure from your dashboard. SealNav learns how your Seal uses energy each time you update it on a trip.", st.soc.roundToInt(), "Save", close) { close(); Nav.setBattery(it.toDouble()) }
+@Composable fun BatteryDialog(st: NavState, close: () -> Unit) = PercentDialog("Battery now", "Copy the figure from your dashboard. Plug Pilot learns how your car uses energy each time you update it on a trip.", st.soc.roundToInt(), "Save", close) { close(); Nav.setBattery(it.toDouble()) }
 
 @Composable fun PercentDialog(title: String, detail: String, start: Int, ok: String, close: () -> Unit, done: (Int) -> Unit) { var v by remember { mutableIntStateOf(start.coerceIn(1, 100)) }
     AlertDialog(close, { Big(ok) { done(v) } }, dismissButton = { TextButton(close, Modifier.heightIn(min = 54.dp)) { Text("Cancel") } }, title = { Text(title, fontWeight = FontWeight.Bold) }, containerColor = MaterialTheme.colorScheme.surface, text = { Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -310,7 +310,7 @@ fun headline(s: Step): String = when {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable fun ReportSheet(close: () -> Unit) = ModalBottomSheet(close, containerColor = MaterialTheme.colorScheme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
-    Text("What do you see?", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(if (Reports.sharing) "Shared with other SealNav drivers near here." else "Saved on this phone. Set a report server in Settings to share.", color = soft, fontSize = 13.5.sp)
-    Kind.entries.chunked(4).forEach { row -> Row(Modifier.fillMaxWidth().padding(top = 18.dp)) { row.forEach { k -> Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { close(); Nav.report(k) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Text("What do you see?", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(if (Reports.sharing) "Shared with other Plug Pilot drivers near here." else "Saved on this phone. Set a report server in Settings to share.", color = soft, fontSize = 13.5.sp)
+    Kind.entries.chunked(3).forEach { row -> Row(Modifier.fillMaxWidth().padding(top = 18.dp)) { row.forEach { k -> Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { close(); Nav.report(k) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(62.dp).background(Color(k.colour), CircleShape), contentAlignment = Alignment.Center) { Ic(k.icon, null, Color.White, 34.dp) }; Text(k.label, Modifier.padding(top = 7.dp), fontSize = 13.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium, lineHeight = 15.sp) } } } }
 } }

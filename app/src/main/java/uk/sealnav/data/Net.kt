@@ -48,7 +48,7 @@ object Net {
         try {
             withContext(Dispatchers.IO) {
                 c.connectTimeout = minOf(timeoutMs, 8000); c.readTimeout = timeoutMs
-                c.setRequestProperty("User-Agent", "SealNav/${BuildConfig.VERSION_NAME} (Android)")
+                c.setRequestProperty("User-Agent", "Plug Pilot/${BuildConfig.VERSION_NAME} (Android)")
                 c.setRequestProperty("Accept-Encoding", "gzip")
                 headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
                 if (body != null) {

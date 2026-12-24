@@ -30,4 +30,18 @@ class T(unittest.TestCase):
         for b in (dict(kind='X', lat=53, lon=-1), dict(kind='POLICE', lat=0, lon=0), dict(kind='POLICE', lat='nan', lon=-1), dict(kind=[], lat=53, lon=-1), dict(kind='POLICE', lat=53, lon=-1, heading='x'), [], b'{', b'x' * 3000): self.assertIn(self.call('/reports', b)[0], (400, 413), b)
         self.assertEqual(self.call('/reports?lat=53&lon=-1', dev='nope')[0], 400); self.assertEqual(self.call("/reports/' OR 1=1--/vote".replace(' ', '%20'), dict(there=True))[0], 404)
     def test_flood(self): self.assertIn(429, [self.call('/reports?lat=53&lon=-1')[0] for _ in range(65)])
+    def test_address_limit(self): # new device ids do not get round it
+        codes = [self.add(str(uuid.uuid4()), lat=50 + i / 20)[0] for i in range(45)]; self.assertEqual(codes.count(200), 40); self.assertEqual(codes[-1], 429)
+    def test_never_fills_disk(self):
+        old = reports.MOST; reports.MOST = 2
+        try: self.assertEqual([self.add(lat=52 + i)[0] for i in range(3)], [200, 200, 429])
+        finally: reports.MOST = old
+    def test_cleans_after_12_hours(self):
+        ids = [self.add(lat=52 + i, kind='CLOSED')[1]['id'] for i in range(3)]; now = int(reports.time.time()); db = self.st.db
+        db.execute('UPDATE reports SET made=?, until=? WHERE id=?', (now - 12 * 3600 - 5, now + 9999, ids[0])); db.execute('UPDATE reports SET until=? WHERE id=?', (now - 5, ids[1]))
+        self.call(f'/reports/{ids[0]}/vote', dict(there=True), self.b); self.assertEqual(self.st.clean(), 2)
+        self.assertEqual([r['id'] for r in db.execute('SELECT id FROM reports')], [ids[2]]); self.assertEqual(db.execute('SELECT COUNT(*) FROM votes').fetchone()[0], 0)
+    def test_still_there_never_passes_12_hours(self):
+        i = self.add(kind='CHARGER')[1]['id']; made = int(reports.time.time()) - 6 * 3600; self.st.db.execute('UPDATE reports SET made=?', (made,)); self.call(f'/reports/{i}/vote', dict(there=True), self.b)
+        self.assertLessEqual(self.near()[0]['until'], made + 12 * 3600)
 if __name__ == '__main__': unittest.main()

@@ -15,6 +15,7 @@ enum class Kind(val label: String, val spoken: String, val minutes: Int) {
     STOPPED("Stopped vehicle", "Stopped vehicle ahead", 45),
     CRASH("Crash", "Crash reported ahead", 90),
     HAZARD("Hazard", "Hazard on the road ahead", 120),
+    OBSTRUCTION("Obstruction", "Obstruction on the road ahead", 120),
     TRAFFIC("Traffic jam", "Traffic jam ahead", 30),
     CLOSED("Road closed", "Road closure reported ahead", 720),
     CHARGER("Charger fault", "Charger fault reported here", 720),
@@ -66,11 +67,14 @@ object Reports {
     suspend fun refresh(near: Pt) {
         if (!sharing) { publish(); return }
         try {
-            val a = JSONObject(Net.get(url() + "/reports?lat=${near.lat}&lon=${near.lon}&km=60", headers = auth(), timeoutMs = 8000, retries = 0)).getJSONArray("reports")
+            val a = JSONObject(Net.get(url() + "/reports?lat=${rough(near.lat)}&lon=${rough(near.lon)}&km=60", headers = auth(), timeoutMs = 8000, retries = 0)).getJSONArray("reports")
             synchronized(this) { remote = parse(a, true) }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { /* keep the last list */ }
         publish()
     }
+
+    /** To about 1 km, which is all the server needs to know. */
+    private fun rough(x: Double) = Math.round(x * 100) / 100.0
 
     /** A random id made on this phone. It stops double votes and is not linked to the person. */
     private fun auth() = mapOf("X-Device" to Store.deviceId)

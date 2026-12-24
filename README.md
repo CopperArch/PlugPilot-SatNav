@@ -1,10 +1,10 @@
-# SealNav
+# Plug Pilot SatNav
 
-Sat nav for the BYD Seal: live map, spoken turn-by-turn directions, speed limits and camera warnings, Tesla-style charging plans, Waze-style road reports, on the phone and on Android Auto.
+Sat nav for electric cars (76 models): live map, spoken turn-by-turn directions, speed limits and camera warnings, Tesla-style charging plans, Waze-style road reports, on the phone and on Android Auto.
 
 ## Install on the phone
-1. Uninstall the old SealNav first. It was signed with a different key, so Android won't update over it.
-2. Copy `SealNav-1.0.1.apk` to the phone, open it and allow the install.
+1. It installs straight over version 1.0.1 (then called SealNav) and keeps your settings. Uninstall anything older first.
+2. Copy `PlugPilotSatNav-1.1.0.apk` to the phone, open it and allow the install.
 3. Allow precise location, then tap the battery at the top and set today's charge.
 
 ## Android Auto
@@ -22,7 +22,7 @@ Without that, the phone app still works by itself in a holder.
 - Open Charge Map: adds newest sites on a route, and details for chargers without live data.
 
 ## Road reports between phones
-`server/` is a small report server (Python, no dependencies): `docker compose up -d` in that folder, behind an https address. Put the address in Settings > Report server, or build with `-PreportsUrl=https://...`. Until then reports stay on the phone that made them. Waze does not share its reports, so only SealNav drivers' reports appear.
+`server/` is a small report server (Python, no dependencies): `docker compose up -d` in that folder, behind an https tunnel or proxy that points at `server/run/reports.sock`. It has no network of its own, sees one data folder (`SEALNAV_DATA` in `server/.env`) and deletes every report within 12 hours. Put the address in Settings > Report server, or build with `-PreportsUrl=https://...`. Until then reports stay on the phone that made them. Waze does not share its reports, so only Plug Pilot drivers' reports appear.
 
 ## Build
 JDK 17 and Android SDK 36. `./gradlew :app:assembleRelease` needs `keystore.properties` (kept outside the project; never commit it).

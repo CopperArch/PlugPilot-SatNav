@@ -1,13 +1,13 @@
-# SealNav: Google Play listing
+# Plug Pilot SatNav: Google Play listing
 
 ## App name (30 max)
-SealNav: EV Sat Nav UK
+Plug Pilot SatNav: EV Charging
 
 ## Short description (80 max)
 UK sat nav with smart EV charging stops, charger prices and camera alerts.
 
 ## Full description (4000 max)
-SealNav is a sat nav made for driving an electric car in the UK. Enter a destination and it plans the route, chooses where to charge and tells you how long to stay.
+Plug Pilot is a sat nav made for driving an electric car in the UK. Enter a destination and it plans the route, chooses where to charge and tells you how long to stay.
 
 CHARGING PLANNED FOR YOU
 • Picks rapid chargers along your route and shows your battery level at each stop
@@ -28,7 +28,7 @@ CLEAR DIRECTIONS
 • Options to avoid tolls, motorways and ferries
 
 MARK WHAT YOU SEE
-Mark a hazard, stopped vehicle, crash, road closure or faulty charger with a couple of taps, and SealNav warns you if you pass it again before it expires. Your reports stay on your phone.
+Mark police, a hazard, obstruction, stopped vehicle, crash, road closure or faulty charger with a couple of taps, and Plug Pilot warns other drivers nearby. Reports clear by themselves within 12 hours, or sooner when drivers say they have gone.
 
 MADE FOR ANDROID AUTO
 Use the map, search, charging stops and directions on your car's screen.
@@ -37,14 +37,14 @@ PRIVATE
 No account, no adverts and no tracking. Your saved places stay on your phone.
 
 GOOD TO KNOW
-• Battery planning currently supports the BYD Seal Design and Seal Excellence. Navigation works in any car.
+• Battery planning covers 76 popular electric cars from 24 makers. If yours is missing, pick the closest match and the app learns from your driving.
 • Covers the UK. An internet connection is needed to plan routes and load new areas of the map.
 • Road closures cover motorways and major A roads in England, and need your own free National Highways key, which you add in Settings.
 • Live traffic needs your own TomTom key, also added in Settings.
 • Battery, cost and arrival figures are estimates. Charger status and prices come from the networks and can be out of date.
 • Speed limits and camera locations may be missing or wrong. Always follow road signs.
 
-SealNav is an independent app. It is not made, endorsed or supported by BYD. BYD and Seal are trademarks of their owner.
+Plug Pilot is an independent app. It is not made, endorsed or supported by any car maker. Car names are trademarks of their owners.
 
 Map data © OpenStreetMap contributors.
 
@@ -60,18 +60,20 @@ First release: route planning with charging stops, spoken directions, charger pr
 
 ## Android Auto
 In Advanced settings > Form factors, add Android Auto and accept its terms. Note for the reviewer:
-> SealNav is a navigation app. No sign-in is needed. To test without driving: open the app on the phone, allow precise location, search for a UK place, wait for the route, then tap Demo. The simulated drive also shows on the Android Auto screen. Data covers the UK, so please set the test location to the UK, for example 53.7997, -1.5491 (Leeds).
+> Plug Pilot is a navigation app. No sign-in is needed. To test without driving: open the app on the phone, allow precise location, search for a UK place, wait for the route, then tap Demo. The simulated drive also shows on the Android Auto screen. Data covers the UK, so please set the test location to the UK, for example 53.7997, -1.5491 (Leeds).
 
 ## Data safety form: suggested answers
 Check these against Google's wording as you fill in the form. You are the one declaring them.
 - Collects or shares user data: Yes. Data is sent straight to the services that provide the map, routes, search and weather.
 - Precise location: collected and shared, required, for app functionality. Not only processed temporarily, because we can't vouch for how long other services keep logs.
 - App activity > In-app search history: collected and shared, optional, for app functionality.
-- Everything else (name, email, contacts, payments, photos, device IDs, diagnostics): not collected.
+- Device or other IDs: collected, for app functionality and to prevent abuse. The app makes a random ID, sent with road reports.
+- App activity > Other user-generated content: collected and shared, optional, for app functionality. These are the road reports a driver chooses to send. They are deleted within 12 hours.
+- Everything else (name, email, contacts, payments, photos, diagnostics): not collected.
 - Encrypted in transit: Yes.
 - Users can request deletion: No. There is no account and we hold no data; data on the phone is removed by clearing storage or uninstalling.
 
 ## Foreground service declaration (location)
-> SealNav gives spoken turn-by-turn directions. When the user starts a trip, a foreground service keeps receiving location so that directions, rerouting and camera warnings continue with the screen off or another app open. A notification is shown throughout, with a button to end the trip. The service stops when the trip ends. If it were interrupted, the driver would miss turns.
+> Plug Pilot gives spoken turn-by-turn directions. When the user starts a trip, a foreground service keeps receiving location so that directions, rerouting and camera warnings continue with the screen off or another app open. A notification is shown throughout, with a button to end the trip. The service stops when the trip ends. If it were interrupted, the driver would miss turns.
 
 Google also asks for a short video of this: start a trip, press Home, show the notification, end the trip.

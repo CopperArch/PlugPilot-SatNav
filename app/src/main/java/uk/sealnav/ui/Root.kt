@@ -94,6 +94,10 @@ import uk.sealnav.nav.*
             }
         }
         AnimatedVisibility(settings, enter = fadeIn() + slideInHorizontally { it / 8 }, exit = fadeOut() + slideOutHorizontally { it / 8 }) { SettingsScreen { settings = false } }
+        // First run: ask for the car once the map is up, so it never slows the start.
+        var asked by remember { mutableStateOf(prefs.carChosen) }; var settled by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); settled = true }
+        if (settled && !asked && st.pos != null && !st.active) CarPicker { asked = true }
         if (battery) BatteryDialog(st) { battery = false }
         if (icons) IconsSheet { icons = false }
         if (reporting) ReportSheet { reporting = false }

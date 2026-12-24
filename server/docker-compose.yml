@@ -1,11 +1,24 @@
+# Locked in: no network at all and one folder of its own. It listens on the file run/reports.sock.
+# Publish that file with an HTTPS tunnel or proxy (cloudflared: "unix:/full/path/run/reports.sock").
 services:
   sealnav-reports:
     build: .
     container_name: sealnav-reports
     restart: unless-stopped
     read_only: true
+    user: "1000:1000"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
-    ports: ["127.0.0.1:8790:8790"]
-    volumes: ["./data:/data"]
+    memswap_limit: 128m
+    cpus: 0.5
+    pids_limit: 200
+    logging: {options: {max-size: 1m, max-file: "2"}}
+    network_mode: none
+    environment: {SOCKET: /run/reports/reports.sock}
+    volumes:
+      - type: bind
+        source: ${SEALNAV_DATA:-./data}
+        target: /data
+        bind: {create_host_path: false} # never start on an empty folder when the drive is not mounted
+      - {type: bind, source: ./run, target: /run/reports}

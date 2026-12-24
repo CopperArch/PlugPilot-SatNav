@@ -1,0 +1,4 @@
+HSPLuk/sealnav/**;->**(**)**
+Luk/sealnav/**;
+HSPLorg/maplibre/android/maps/**;->**(**)**
+HSPLkotlinx/coroutines/**;->**(**)**

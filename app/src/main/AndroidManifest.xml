@@ -11,7 +11,7 @@
   <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL"/>
   <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
-  <application android:name=".SealApp" android:label="SealNav" android:icon="@mipmap/ic_launcher" android:theme="@style/Seal" android:allowBackup="false" android:enableOnBackInvokedCallback="true">
+  <application android:name=".SealApp" android:label="Plug Pilot SatNav" android:icon="@mipmap/ic_launcher" android:theme="@style/Seal" android:allowBackup="false" android:networkSecurityConfig="@xml/network" android:enableOnBackInvokedCallback="true">
     <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

@@ -64,7 +64,11 @@ private val soft @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
         Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) { IconButton(close) { Ic(R.drawable.ic_arrow_back, "Back") }; Text("Settings", Modifier.padding(start = 6.dp), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 30.dp).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Group("Your car") {
-                Choice(CARS.map { it.name.removePrefix("Seal ") }, CARS.indexOf(s.car)) { i -> Store.update { it.copy(carId = CARS[i].id) } }
+                var choosing by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { choosing = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(s.car.name, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text("${s.car.size} battery · up to ${s.car.maxKw.roundToInt()} kW", color = soft, fontSize = 13.5.sp) }
+                    Text("Change", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
+                if (choosing) CarPicker { choosing = false }
                 Slide("Lowest battery at a charger", "${s.reserve}%", s.reserve, 5..25) { v -> Store.update { it.copy(reserve = v) } }
                 Slide("Battery left on arrival", "${s.arriveMin}%", s.arriveMin, 5..80) { v -> Store.update { it.copy(arriveMin = v) } }
                 Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Learned consumption"); Text(if (s.factor in 0.985..1.015) "Standard for your car" else "${((s.factor - 1) * 100).roundToInt().let { if (it > 0) "+$it" else "$it" }}% against standard", color = soft, fontSize = 13.5.sp) }; TextButton({ Store.update { it.copy(factor = 1.0) } }) { Text("Reset") } }
@@ -90,7 +94,7 @@ private val soft @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
             var policy by remember { mutableStateOf(false) }
             TextButton({ policy = true }) { Text("Privacy policy") }
             if (policy) PrivacyScreen { policy = false }
-            Text("SealNav ${BuildConfig.VERSION_NAME}\nMap © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Routing by Valhalla (FOSSGIS). Road closures powered by National Highways' Transport Data Feeds. Traffic © TomTom. Chargers: Open Charge Map (CC BY 4.0), operators' open data under the Public Charge Point Regulations, gathered by OEVM (Open Government Licence v3.0), National Chargepoint Registry (OGL) and OpenStreetMap (ODbL). Weather by Open-Meteo. Search by Photon and postcodes.io.\nBattery figures are estimates. Obey road signs and check a charger is working before relying on it.", color = soft, fontSize = 12.5.sp)
+            Logo(56.dp); Text("Plug Pilot SatNav ${BuildConfig.VERSION_NAME}\nMap © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Routing by Valhalla (FOSSGIS). Road closures: Powered by National Highways’ Transport Data Feeds. Traffic © TomTom. Car figures based on EV Database. Chargers: Open Charge Map (CC BY 4.0), operators' open data under the Public Charge Point Regulations, gathered by OEVM (Open Government Licence v3.0), National Chargepoint Registry (OGL) and OpenStreetMap (ODbL). Weather by Open-Meteo. Search by Photon and postcodes.io.\nBattery figures are estimates. Obey road signs and check a charger is working before relying on it.", color = soft, fontSize = 12.5.sp)
         }
     } } }
 
@@ -116,3 +120,26 @@ private val soft @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
         androidx.compose.ui.viewinterop.AndroidView({ c -> android.webkit.WebView(c).apply { setBackgroundColor(0); loadUrl("file:///android_asset/privacy.html") } }, Modifier.fillMaxWidth().weight(1f).clipToBounds())
     } }
 }
+
+/** Every car the planner knows, by make, with a search box. */
+@Composable fun CarPicker(close: () -> Unit) = androidx.compose.ui.window.Dialog(close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    val s by Store.settings.collectAsState(); var q by remember { mutableStateOf("") }
+    val found = remember(q) { val w = q.trim().lowercase().split(' ').filter { it.isNotEmpty() }; CARS.filter { c -> w.all { it in c.name.lowercase() } }.groupBy { it.make } }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.safeDrawingPadding().padding(horizontal = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Logo(42.dp); Text("Which car do you drive?", Modifier.weight(1f).padding(start = 12.dp, top = 14.dp, bottom = 14.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold); TextButton(close) { Text("Close") } }
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search make or model") }, singleLine = true, shape = RoundedCornerShape(14.dp), leadingIcon = { Ic(R.drawable.ic_search, null) })
+        LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
+            if (found.isEmpty()) item { Text("Not in the list yet. Pick the closest car by battery size. The app then learns from your driving.", Modifier.padding(14.dp), color = soft) }
+            found.forEach { (make, cars) ->
+                item(make) { Text(make, Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
+                items(cars, { it.id }) { c -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { Store.choose(c); close() }.padding(horizontal = 6.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(c.model, fontSize = 16.5.sp); Text("${c.size} · up to ${c.maxKw.roundToInt()} kW", color = soft, fontSize = 13.sp) }
+                    if (s.carChosen && c.id == s.carId) Ic(R.drawable.ic_check, "Chosen", MaterialTheme.colorScheme.primary) } }
+            }
+        }
+    } }
+}
+
+/** The app's own icon, for headings. */
+@Composable fun Logo(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size).clip(RoundedCornerShape(size * .24f)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF12405F), Color(0xFF071826)))), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_fg), null, Modifier.requiredSize(size * 1.5f)) }

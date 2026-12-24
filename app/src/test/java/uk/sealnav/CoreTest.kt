@@ -100,13 +100,14 @@ class CoreTest {
 
     @Test fun readsClosures() {
         val c = closures(false, record("full", "roadClosed", line(20.0, 25.0)), record("lane", "laneClosures", line(1.0, 2.0), "Lane 2 closed"), record("over", "roadClosed", line(1.0, 2.0), status = "suspended"), """{"broken":1}""")
-        assertEquals(listOf("full", "lane"), c.map { it.id }); assertTrue(c[0].full); assertFalse(c[1].full); assertEquals("A1", c[0].road); assertNull(c[0].end); assertEquals(11, c[0].lines[0].size)
+        assertEquals(listOf("full", "lane"), c.map { it.id }); assertTrue(c[0].full); assertFalse(c[1].full); assertEquals("A1", c[0].road); assertNull(c[0].end); assertEquals(11, c[0].stretches[0].points.size)
         assertFalse(closures(false, record("x", "carriagewayClosures", line(1.0, 2.0), "M25 clockwise Jct 26 to Jct 27 lane 1 closure"))[0].full)
+        fun planned(from: String) = closures(true, record("w", "carriagewayClosures", line(1.0, 2.0), "A38 carriageway closure", status = "planned", start = from, end = "2027-05-01T04:00:00Z"))[0].full
+        assertFalse(planned("2026-03-27T21:00:00Z")); assertTrue(planned("2026-12-24T20:00:00Z")); assertTrue(planned("2026-12-24T11:30:00Z"))
         assertTrue(closures(true, record("ended", "roadClosed", line(1.0, 2.0), status = "active")).isEmpty()) }
     @Test fun closureBlocksOnlyOurSide() { val r = road(100)
         val b = Closures.blocking(r, noon, closures(false, record("a", "roadClosed", line(20.0, 25.0)))).single(); assertEquals(20.0, b.fromKm, 0.2); assertEquals(25.0, b.toKm, 0.2)
         assertTrue(Closures.blocking(r, noon, closures(false, record("b", "roadClosed", line(25.0, 20.0)))).isEmpty())
-        assertEquals(1, Closures.blocking(r, noon, closures(false, record("c", "roadClosed", line(25.0, 20.0), way = "northBound"))).size)
         assertTrue(Closures.blocking(r, noon, closures(false, record("d", "roadClosed", line(20.0, 25.0, -1.4985)))).isEmpty())
         assertTrue(Closures.blocking(r, noon, closures(false, record("e", "roadClosed", line(20.0, 25.0))), fromKm = 30.0).isEmpty())
         assertTrue(Closures.blocking(r, noon, closures(false, record("f", "roadClosed", line(20.0, 20.4, -1.49986), "Exit slip road closed"))).isEmpty()) }
@@ -114,4 +115,21 @@ class CoreTest {
         fun hit(from: String, to: String) = Closures.blocking(r, noon, closures(true, record("n", "carriagewayClosures", line(105.0, 110.0), status = "planned", start = from, end = to))).size
         assertEquals(1, hit("2026-12-24T12:30:00Z", "2026-12-24T18:00:00Z")); assertEquals(0, hit("2026-12-24T21:00:00Z", "2026-12-25T05:00:00Z")); assertEquals(0, hit("2026-12-24T11:00:00Z", "2026-12-24T12:40:00Z")) }
     @Test fun warnsWhenThereIsNoWayRound() = kotlinx.coroutines.runBlocking { val r = Closures.around(noon, closures(false, record("a", "roadClosed", line(20.0, 25.0)))) { listOf(road(100)) }.single(); assertTrue(r.shut); assertEquals("Closed ahead on A1", r.note) }
+    /** Shaped like a real "both directions" record: each piece has its own side and count of open lanes. */
+    @Test fun eachPieceIsJudgedAlone() {
+        fun piece(l: String, open: Int, rel: String = "aligned", at: String = "A1 between J1 and J2") = """{"locLinearLocation":{"gmlLineString":{"locGmlLineString":{"posList":"$l"}},"supplementaryPositionalDescription":{"locationDescription":"$at","carriageway":[{"carriagewayExtensionG":{"impactOnCarriageway":{"numberOfOperationalLanes":$open}}}]}},"locSingleRoadLinearLocation":{"linearWithinLinearElement":[{"directionRelativeOnLinearSection":"$rel","linearElement":{"locLinearElementByCode":{"roadName":"A1"}}}]}}"""
+        fun rec(words: String, vararg p: String) = closures(true, """{"x":{"idG":"p","situationRecordVersionTime":"2026-09-01T00:00:00Z","validity":{"validityStatus":"active","validityTimeSpecification":{"overallStartTime":"2026-08-01T00:00:00Z","overallEndTime":"2027-03-01T00:00:00Z"}},"roadOrCarriagewayOrLaneManagementType":{"value":"other"},"generalPublicComment":[{"comment":"$words"}],"locationReference":{"g":[${p.joinToString(",")}]}}}""")
+        val r = road(100); fun hit(c: List<Closure>) = Closures.blocking(r, noon, c)
+        assertEquals(1, rec("A1 carriageway closure", piece(line(20.0, 21.0), 0)).size) // old but still running
+        assertEquals(1, hit(rec("A1 both directions carriageway closure", piece(line(20.0, 21.0), 0), piece(line(21.0, 21.05), 0), piece(line(21.0, 20.0), 0))).size)
+        assertTrue(hit(rec("A1 both directions carriageway closure", piece(line(20.0, 21.0), 2), piece(line(21.0, 20.0), 0))).isEmpty())
+        assertEquals(1, hit(rec("A1 road closure", piece(line(21.0, 20.0), 0, "both"))).size)
+        assertTrue(hit(rec("A1 narrow lanes with speed restrictions", piece(line(20.0, 21.0), 0))).isEmpty())
+        assertTrue(hit(rec("A1 entry slip road closure", piece(line(20.0, 20.4, -1.49986), 0, at = "A1 northbound access"))).isEmpty())
+    }
+
+    /** Range at 70 mph in mild weather and 10 to 80 percent time must look like a real car, for every one in the list. */
+    @Test fun everyCarIsPlausible() { assertEquals(CARS.size, CARS.map { it.id }.toSet().size); assertEquals(CARS.size, CARS.map { it.name }.toSet().size); assertEquals("BYD Seal Excellence AWD", CARS[0].name)
+        for (c in CARS) { val miles = c.usableKwh / c.kwhPerKm(112.65, 20.0) / 1.609344; val min = c.minutes(10, 80, 350.0)
+            println("%-46s %3.0f mi at 70 mph, 10-80%% in %.0f min".format(c.name, miles, min)); assertTrue(c.name, miles in 95.0..400.0); assertTrue(c.name, min in 14.0..55.0) } }
 }

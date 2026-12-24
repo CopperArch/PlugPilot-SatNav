@@ -46,7 +46,7 @@ class NavService : Service() {
         val title = when (s.mode) {
             Mode.CHARGING -> "Charging to ${s.nextStop?.leave ?: 80}%"
             Mode.ARRIVED -> "You've arrived"
-            else -> s.step?.let { "${miles(s.stepM)} · ${it.text}" } ?: "SealNav is running"
+            else -> s.step?.let { "${miles(s.stepM)} · ${it.text}" } ?: "Plug Pilot is running"
         }
         val text = if (s.mode == Mode.DRIVING) "${duration(s.remainMin)} · ${miles(s.remainKm * 1000)} to ${s.dest?.name}" else s.dest?.name ?: ""
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_nav).setContentTitle(title).setContentText(text).setContentIntent(open)

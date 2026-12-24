@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- National Highways uses a root certificate that Android 14 and older do not carry -->
+    <domain-config>
+        <domain includeSubdomains="true">nationalhighways.co.uk</domain>
+        <trust-anchors><certificates src="system" /><certificates src="@raw/sectigo_r46" /></trust-anchors>
+    </domain-config>
+</network-security-config>

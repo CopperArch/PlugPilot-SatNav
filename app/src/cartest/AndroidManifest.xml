@@ -3,7 +3,7 @@
   <uses-feature android:name="android.software.car.templates_host" android:required="false"/>
   <application android:usesCleartextTraffic="true">
     <meta-data android:name="com.android.automotive" android:resource="@xml/automotive_app_desc"/>
-    <activity android:name="androidx.car.app.activity.CarAppActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleTask" android:label="SealNav Car">
+    <activity android:name="androidx.car.app.activity.CarAppActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleTask" android:label="Plug Pilot Car">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <meta-data android:name="distractionOptimized" android:value="true"/>
     </activity>
