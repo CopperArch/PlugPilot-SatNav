@@ -44,8 +44,14 @@ object Reports {
     private val now
         get() = System.currentTimeMillis()
 
+    /** The report server built into this copy of the app ("" when none), unscrambled only in memory. */
+    val builtIn: String by lazy {
+        val b = BuildConfig.REPORTS_URL; val k = BuildConfig.REPORTS_KEY
+        String(ByteArray(b.size) { (b[it].toInt() xor k[it % k.size].toInt()).toByte() })
+    }
+
     private fun url() =
-        Store.settings.value.reportsUrl.ifBlank { BuildConfig.REPORTS_URL }.trim().trimEnd('/')
+        Store.settings.value.reportsUrl.ifBlank { builtIn }.trim().trimEnd('/')
 
     val sharing
         get() = url().startsWith("https://") || (BuildConfig.DEBUG && url().startsWith("http://"))

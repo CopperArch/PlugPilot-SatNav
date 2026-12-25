@@ -217,7 +217,7 @@ fun SettingsScreen(close: () -> Unit) {
                     Field(
                         "Report server",
                         s.reportsUrl,
-                        if (BuildConfig.REPORTS_URL.isEmpty())
+                        if (Reports.builtIn.isEmpty())
                             "An https address shares road reports between phones."
                         else "Leave empty to use the standard one.",
                         false,

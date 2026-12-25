@@ -1,3 +1,4 @@
+import java.security.SecureRandom
 import java.util.Properties
 
 plugins {
@@ -14,12 +15,17 @@ android {
         applicationId = "uk.sealnav"
         minSdk = 29
         targetSdk = 36
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 111
+        versionName = "1.1.1"
         // Address of the community report server. Empty: reports stay on this phone.
         buildConfigField("String", "HIGHWAYS_KEY", "\"${providers.gradleProperty("highwaysKey").getOrElse("")}\"")
         buildConfigField("String", "HIGHWAYS_URL", "\"${providers.gradleProperty("highwaysUrl").getOrElse("https://api.data.nationalhighways.co.uk")}\"")
-        buildConfigField("String", "REPORTS_URL", "\"${providers.gradleProperty("reportsUrl").getOrElse("")}\"")
+        // Stored scrambled with a key made fresh for each build, so the address cannot be found by searching the app's text.
+        val reportsUrl = providers.gradleProperty("reportsUrl").getOrElse("").toByteArray()
+        val scramble = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        fun bytes(b: ByteArray) = b.joinToString(",", "new byte[]{", "}")
+        buildConfigField("byte[]", "REPORTS_KEY", bytes(scramble))
+        buildConfigField("byte[]", "REPORTS_URL", bytes(ByteArray(reportsUrl.size) { (reportsUrl[it].toInt() xor scramble[it % 16].toInt()).toByte() }))
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {
