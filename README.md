@@ -37,3 +37,7 @@ JDK 17 and Android SDK 36. `./gradlew :app:assembleRelease` needs `keystore.prop
 
 ## Data credits
 OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap, Valhalla/FOSSGIS, Photon, postcodes.io, Open-Meteo, Open Charge Map (CC BY 4.0), charge point operators and National Chargepoint Registry (OGL v3.0), OEVM.
+
+## Licence
+
+Copyright (c) 2026 CopperArch. All rights reserved. The code is public to read, not to copy, and the names "Plug Pilot", "Plug Pilot SatNav" and "SealNav" and the logo may not be used by anyone else. See [LICENSE](LICENSE).
