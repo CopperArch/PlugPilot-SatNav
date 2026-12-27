@@ -57,7 +57,7 @@ First release: route planning with charging stops, spoken directions, charger pr
 - Type: App. Category: Maps & Navigation. Free. Contains ads: No.
 - Countries: United Kingdom first. The other European countries in core/Region.kt can be added.
 - Target age: 18 and over.
-- Email: (address removed), shown publicly. Privacy policy: https://copperarch.github.io/fdroid/plugpilot-privacy.html
+- Email: not to be published (owner's choice, 2026-12-27); Google Play requires one, so ask before any upload. Privacy policy: https://copperarch.github.io/fdroid/plugpilot-privacy.html
 - App access: all features available without sign-in.
 
 ## Android Auto
