@@ -48,6 +48,14 @@ class Guide {
 
     companion object {
         fun spoken(m: Double): String {
+            if (Units.metric)
+                return when {
+                    m >= 1750 -> "${Math.round(m / 1000)} kilometres"
+                    m >= 1250 -> "one and a half kilometres"
+                    m >= 875 -> "one kilometre"
+                    m >= 250 -> "${Math.round(m / 100) * 100} metres"
+                    else -> "${maxOf(50, (Math.round(m / 50) * 50).toInt())} metres"
+                }
             val mi = m / 1609.344
             return when {
                 mi > 1.75 -> "${Math.round(mi)} miles"

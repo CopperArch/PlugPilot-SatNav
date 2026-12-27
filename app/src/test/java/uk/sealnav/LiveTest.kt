@@ -18,7 +18,8 @@ class LiveTest {
         val a = File("src/main/assets")
         if (Pois.chargers.isEmpty())
             Pois.set(
-                File(a, "chargers.tsv").readLines().mapNotNull(Pois::charger),
+                (File(a, "chargers.tsv").readLines() + File(a, "chargers_eu.tsv").readLines())
+                    .mapNotNull(Pois::charger),
                 File(a, "cameras.tsv").readLines().mapNotNull(Pois::camera),
             )
     }
@@ -53,6 +54,28 @@ class LiveTest {
             assertTrue(metres(t.route.pointAt(t.route.legEnds[i]), x.charger.pos) < 400)
         }
         t
+    }
+
+    @Test
+    fun calaisLyon() {
+        val t = trip("Lyon", Pt(50.951, 1.858), Pt(45.764, 4.836), 90.0, minStops = 1)
+        assertTrue(t.plan.stops.all { it.charger.country != "GB" })
+    }
+
+    @Test
+    fun munichBerlin() {
+        trip("Berlin", Pt(48.137, 11.575), Pt(52.52, 13.405), 90.0, minStops = 1)
+    }
+
+    @Test
+    fun leedsParis() {
+        trip("Paris", Pt(53.8, -1.55), Pt(48.857, 2.352), 90.0, minStops = 1)
+    }
+
+    @Test
+    fun limitWithoutRoute() = runBlocking {
+        val leeds = listOf(Pt(53.7997, -1.5491), Pt(53.7999, -1.5478), Pt(53.8, -1.547))
+        assertEquals(20, Routing.limitHere(leeds))
     }
 
     @Test

@@ -354,8 +354,15 @@ object TripPlanner {
     }
 }
 
-/** UK road distances for the screen: yards close up, then miles. */
+/** Road distances for the screen: yards then miles, or metres then kilometres. */
 fun miles(m: Double): String {
+    if (Units.metric)
+        return when {
+            m < 9 -> "Now"
+            m < 950 -> "${(ceil(m / 10) * 10).toInt()} m"
+            m < 9950 -> "%.1f km".format(java.util.Locale.UK, m / 1000)
+            else -> "${Math.round(m / 1000)} km"
+        }
     val mi = m / 1609.344
     return when {
         m < 9 -> "Now"

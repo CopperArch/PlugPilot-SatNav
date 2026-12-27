@@ -12,6 +12,8 @@ data class Charger(
     /** Names of its live data files, and its plugs as type:kW:count. */
     val live: List<String> = emptyList(),
     val plugs: String = "",
+    /** Two-letter country code. */
+    val country: String = "GB",
 ) {
     val id
         get() = "%.4f,%.4f".format(java.util.Locale.ROOT, pos.lat, pos.lon)

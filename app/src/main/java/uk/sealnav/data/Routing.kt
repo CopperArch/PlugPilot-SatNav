@@ -330,10 +330,37 @@ object Routing {
         return parseLimits(
             Net.get("$VALHALLA/trace_attributes", q.toString(), timeoutMs = 25000, retries = 1),
             fromKm,
+            metricSigns(pts[0]),
         )
     }
 
-    fun parseLimits(json: String, fromKm: Double): List<Limit> {
+    private fun metricSigns(p: Pt) =
+        country(Pois.countryAt(p) ?: Store.settings.value.home).metric
+
+    /** The limit on the road just driven, mph, when no route is running. 0 when unknown. */
+    suspend fun limitHere(track: List<Pt>): Int {
+        val q =
+            JSONObject()
+                .put("encoded_polyline", Polyline.encode(track))
+                .put("shape_match", "map_snap")
+                .put("costing", "auto")
+                .put("units", "kilometers")
+                .put(
+                    "filters",
+                    JSONObject()
+                        .put("action", "include")
+                        .put("attributes", JSONArray(listOf("edge.speed_limit", "edge.length"))),
+                )
+        return parseLimits(
+                Net.get("$VALHALLA/trace_attributes", q.toString(), timeoutMs = 8000, retries = 0),
+                0.0,
+                metricSigns(track.last()),
+            )
+            .lastOrNull()
+            ?.mph ?: 0
+    }
+
+    fun parseLimits(json: String, fromKm: Double, metric: Boolean = false): List<Limit> {
         val e = JSONObject(json).getJSONArray("edges")
         var at = fromKm
         val out = ArrayList<Limit>()
@@ -341,9 +368,14 @@ object Routing {
             val x = e.getJSONObject(i)
             at += x.getDouble("length")
             val v = x.opt("speed_limit")
-            val mph = if (v is Number) ((v.toDouble() / 1.609344) / 5).roundToInt() * 5 else 0
+            val raw = if (v is Number) v.toDouble() / 1.609344 else 0.0
+            // UK signs are in fives of miles; elsewhere the exact figure turns back into kilometres
+            val mph =
+                (if (metric) raw.roundToInt() else (raw / 5).roundToInt() * 5).let {
+                    if (it in 5..(if (metric) 90 else 70)) it else 0
+                }
             if (out.isNotEmpty() && out.last().mph == mph) out[out.lastIndex] = Limit(at, mph)
-            else out.add(Limit(at, if (mph in 5..70) mph else 0))
+            else out.add(Limit(at, mph))
         }
         return out
     }

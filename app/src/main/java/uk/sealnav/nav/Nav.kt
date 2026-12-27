@@ -55,6 +55,9 @@ data class NavState(
     val error: String? = null,
     val notice: String? = null,
     val chargeStarted: Long = 0,
+    /** Where the car is now, as a two-letter code; empty until known. */
+    val country: String = "",
+    val metric: Boolean = false,
 ) {
     val active
         get() = mode == Mode.DRIVING || mode == Mode.CHARGING
@@ -109,6 +112,11 @@ object Nav {
     private var saidEase = false
     private val advised = HashSet<String>()
     private var chargeJob: Job? = null
+    private var borderAt: Pt? = null
+    private var nextCountry = ""
+    private val track = ArrayDeque<Pt>()
+    private var limitAt: Pt? = null
+    private var limitTime = 0L
     private var anchorKm = 0.0
     private var anchorSoc = 80.0
     private var freeKwh = 0.0
@@ -132,6 +140,7 @@ object Nav {
         Reports.init()
         set { it.copy(soc = Store.settings.value.battery.toDouble()) }
         anchorSoc = state.value.soc
+        units()
         scope.launch(Dispatchers.IO) { Pois.load(app) }
     }
 
@@ -290,6 +299,8 @@ object Nav {
                 mph = it.mph,
                 gpsOk = it.gpsOk,
                 soc = it.soc,
+                country = it.country,
+                metric = it.metric,
             )
         }
         freeKwh = 0.0
@@ -425,6 +436,8 @@ object Nav {
                     }
                 }
         }
+        border(p)
+        if (st.mode == Mode.FREE) freeLimit(p, mps)
         alerts(p, head, mps)
         if (now - lastReports > 60_000) {
             lastReports = now
@@ -582,21 +595,91 @@ object Nav {
         }
     }
 
+    private fun speedCheck(st: NavState) {
+        if (!Store.settings.value.speedAlerts) return
+        if (!Advice.speeding(st.mph, st.limitMph)) overSince = 0
+        else if (overSince == 0L) overSince = now
+        else if (now - overSince > 3000 && now - saidOver > 60_000) {
+            saidOver = now
+            say("Check your speed. The limit is ${Units.limit(st.limitMph)}.", true)
+        }
+    }
+
+    /** Miles or kilometres, from the setting and the country the car is in. */
+    fun units() {
+        val s = Store.settings.value
+        val here = country(state.value.country.ifEmpty { s.home })
+        Units.signsMetric = here.metric
+        Units.metric = if (s.units == 0) here.metric else s.units == 2
+        if (state.value.metric != Units.metric) set { it.copy(metric = Units.metric) }
+    }
+
+    /** Notices a border crossing. Two checks must agree, because chargers near one can be either side's. */
+    private fun border(p: Pt) {
+        if (borderAt?.let { metres(it, p) < 1500 } == true) return
+        // Not known until the charger list has loaded, so ask again on the next fix
+        val code = Pois.countryAt(p) ?: return
+        borderAt = p
+        val was = state.value.country
+        if (code == was) {
+            nextCountry = ""
+            return
+        }
+        if (was.isNotEmpty() && nextCountry != code) {
+            nextCountry = code
+            return
+        }
+        nextCountry = ""
+        set { it.copy(country = code) }
+        units()
+        if (was.isEmpty()) return
+        val s = Store.settings.value
+        val now = country(code)
+        val text = StringBuilder("You're now in ${if (code == "GB" || code == "NL") "the " else ""}${now.name}.")
+        if (now.left != country(was).left) {
+            text.append(" Drive on the ${if (now.left) "left" else "right"}.")
+            // The driver sits by the kerb when the wheel is on the side they drive on
+            if (now.left == s.leftHand)
+                text.append(" Your steering wheel is on the kerb side, so take extra care when overtaking.")
+        }
+        if (now.metric != country(was).metric)
+            text.append(" Speed limits are in ${if (now.metric) "kilometres" else "miles"} an hour.")
+        if (code in NO_CAMERA_WARNINGS) text.append(" Camera and police warnings are off here because of local law.")
+        say(text.toString())
+        notice(text.toString())
+    }
+
+    /** The limit on this road when no route is running. */
+    private fun freeLimit(p: Pt, mps: Double) {
+        if (!Store.settings.value.freeLimit) {
+            if (state.value.limitMph != 0) set { it.copy(limitMph = 0) }
+            return
+        }
+        if (track.lastOrNull()?.let { metres(it, p) >= 25 } != false) track.addLast(p)
+        while (track.size > 6) track.removeFirst()
+        if (state.value.limitMph > 0) speedCheck(state.value)
+        val far = limitAt?.let { metres(it, p) } ?: Double.MAX_VALUE
+        if (mps < 4 || track.size < 3 || far < 250 || now - limitTime < 12_000 || limitJob?.isActive == true)
+            return
+        limitAt = p
+        limitTime = now
+        val pts = track.toList()
+        limitJob = scope.launch {
+            val v = runCatching { Routing.limitHere(pts) }.getOrDefault(0)
+            if (state.value.mode == Mode.FREE) set { it.copy(limitMph = v) }
+        }
+    }
+
     /** Speed, bends, preheating and easing off: each said once where it applies. */
     private fun advise(st: NavState, mps: Double) {
         val t = st.trip ?: return
         val s = Store.settings.value
         val r = t.route
+        speedCheck(st)
         if (s.speedAlerts) {
-            if (!Advice.speeding(st.mph, st.limitMph)) overSince = 0
-            else if (overSince == 0L) overSince = now
-            else if (now - overSince > 3000 && now - saidOver > 60_000) {
-                saidOver = now
-                say("Check your speed. The limit is ${st.limitMph}.", true)
-            }
             Advice.limitDrop(limits, st.alongKm, mps)?.let {
                 if (advised.add("limit${(it.atKm * 100).roundToInt()}${it.mph}"))
-                    say("${it.mph} limit ahead")
+                    say("${Units.limit(it.mph)} limit ahead")
             }
         }
         if (s.bendAlerts)
@@ -625,8 +708,8 @@ object Nav {
             val need = (s.reserve - low) / 100.0 * t.car.usableKwh
             Advice.easeOffTo(t, s.factor, st.alongKm, end, need)?.let {
                 saidEase = true
-                say("Battery is running lower than planned. Keep to $it miles an hour to arrive with ${s.reserve} percent.")
-                notice("Keep to $it mph to arrive with ${s.reserve}%")
+                say("Battery is running lower than planned. Keep to ${Units.advice(it)} ${Units.spoken} to arrive with ${s.reserve} percent.")
+                notice("Keep to ${Units.advice(it)} ${Units.label} to arrive with ${s.reserve}%")
             }
         }
     }
@@ -848,7 +931,8 @@ object Nav {
             return if (d <= reach && a < 60 && side < slackM + d * 0.12) d else null
         }
         val found = ArrayList<Alert>()
-        if (s.cameraAlerts)
+        val banned = st.country in NO_CAMERA_WARNINGS
+        if (s.cameraAlerts && !banned)
             Pois.cameraGrid.near(p, reach * 1.3).forEach { c ->
                 ahead(c.pos, 28.0)?.let {
                     found.add(Alert("c${c.pos}", "Speed camera", it, null, c.mph, null))
@@ -856,6 +940,7 @@ object Nav {
             }
         if (s.reportAlerts)
             Reports.near(p, reach * 1.3)
+                .filter { !banned || it.kind != Kind.VAN && it.kind != Kind.POLICE }
                 .filter { !(it.mine && now - (it.until - it.kind.minutes * 60_000L) < 120_000) }
                 .forEach { r ->
                     if (
@@ -886,7 +971,7 @@ object Nav {
         }
         if (a != old) set { it.copy(alert = a) }
         if (a != null && now - (warned[a.key] ?: 0) > 300_000) {
-            val limit = if (a.mph > 0) ", ${a.mph} miles an hour" else ""
+            val limit = if (a.mph > 0) ", ${Units.limit(a.mph)} ${Units.spoken}" else ""
             val fast = a.kind == null && a.mph > 0 && mps * 2.23694 > a.mph + 2
             voice(a.kind?.spoken ?: "Speed camera ahead$limit", fast)
             warned[a.key] = now

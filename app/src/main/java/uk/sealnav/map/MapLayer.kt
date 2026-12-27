@@ -54,6 +54,10 @@ class MapLayer(
     /** The pin being looked at, not yet saved. */
     var marked: Pt? = null
     private var drawnPlaces: Any? = null
+    private var drawnBanned = false
+    private var chargersAsked = 0
+    private var chargersRoute: Route? = null
+    private var chargersAt: Pt? = null
     private val density = c.resources.displayMetrics.density * if (car) 0.9f else 1f
 
     init {
@@ -288,7 +292,7 @@ class MapLayer(
         s.addLayer(
             SymbolLayer("dest", "dest").withProperties(iconImage("dest"), iconAllowOverlap(true))
         )
-        chargerFeatures()?.let { s.getSourceAs<GeoJsonSource>("chargers")?.setGeoJson(it) }
+        chargers(s, last)
         s.getSourceAs<GeoJsonSource>("cams")
             ?.setGeoJson(
                 FeatureCollection.fromFeatures(
@@ -303,23 +307,43 @@ class MapLayer(
     private var poisDrawn = 0
     private var filter: Any? = null
 
-    private fun chargerFeatures(): FeatureCollection? {
-        val s = Store.settings.value
-        filter = Triple(s.minKw, s.tesla, 0)
-        return FeatureCollection.fromFeatures(
-            Pois.chargers
-                .filter { Pois.usable(it, s) }
-                .map { x ->
-                    Feature.fromGeometry(
-                        x.pos.point(),
-                        JsonObject().apply {
-                            addProperty("i", if (x.kw >= 100) "fast" else "slow")
-                            addProperty("k", "${x.kw.toInt()} kW")
-                            addProperty("o", -x.kw)
-                        },
-                    )
+    private fun wanted(f: Settings) =
+        listOf(f.minKw, f.tesla, f.allChargers, Pois.chargers.size)
+
+    /** Chargers near the route, or near the car when there is no route. Built off the screen's thread. */
+    private fun chargers(style: Style, st: NavState?) {
+        val f = Store.settings.value
+        val r = st?.let(::routeShown)
+        val p = st?.pos ?: map.cameraPosition.target?.let { Pt(it.latitude, it.longitude) }
+        filter = wanted(f)
+        chargersRoute = r
+        chargersAt = p
+        val turn = ++chargersAsked
+        Thread {
+                val all =
+                    if (f.allChargers) Pois.chargers.filter { Pois.usable(it, f) }
+                    else Pois.around(r, p, f)
+                val b = StringBuilder(all.size * 130 + 60)
+                b.append("{\"type\":\"FeatureCollection\",\"features\":[")
+                var first = true
+                for (x in all) {
+                    if (!first) b.append(',')
+                    first = false
+                    b.append("{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[")
+                        .append(x.pos.lon).append(',').append(x.pos.lat)
+                        .append("]},\"properties\":{\"i\":\"")
+                        .append(if (x.kw >= 100) "fast" else "slow")
+                        .append("\",\"k\":\"").append(x.kw.toInt())
+                        .append(" kW\",\"o\":").append(-x.kw).append("}}")
                 }
-        )
+                val json = b.append("]}").toString()
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    // The style may have been replaced, or a newer list asked for, in the meantime
+                    if (turn == chargersAsked && style.isFullyLoaded)
+                        style.getSourceAs<GeoJsonSource>("chargers")?.setGeoJson(json)
+                }
+            }
+            .start()
     }
 
     private fun pin(icon: Int, colour: Int, dp: Int): Bitmap {
@@ -354,8 +378,17 @@ class MapLayer(
                     )
             }
         }
-        if (poisDrawn != Pois.chargers.size || filter != Triple(f.minKw, f.tesla, 0)) {
-            s.getSourceAs<GeoJsonSource>("chargers")?.setGeoJson(chargerFeatures())
+        val shown = routeShown(st)
+        // Without a route the 50 miles move along with the car
+        val moved =
+            shown == null &&
+                st.pos != null &&
+                chargersAt?.let { metres(it, st.pos) > 1500 } != false
+        if (
+            filter != wanted(f) || !f.allChargers && (shown !== chargersRoute || moved)
+        )
+            chargers(s, st)
+        if (poisDrawn != Pois.chargers.size) {
             if (poisDrawn != Pois.chargers.size)
                 s.getSourceAs<GeoJsonSource>("cams")
                     ?.setGeoJson(
@@ -401,13 +434,15 @@ class MapLayer(
                 },
             )
         }
+        val banned = st.country in NO_CAMERA_WARNINGS
         val rep = Reports.all.value
-        if (rep !== drawnReports) {
+        if (rep !== drawnReports || banned != drawnBanned) {
             drawnReports = rep
+            drawnBanned = banned
             s.getSourceAs<GeoJsonSource>("reports")
                 ?.setGeoJson(
                     FeatureCollection.fromFeatures(
-                        rep.map { r ->
+                        rep.filter { !banned || it.kind != Kind.VAN && it.kind != Kind.POLICE }.map { r ->
                             Feature.fromGeometry(
                                 r.pos.point(),
                                 JsonObject().apply { addProperty("i", r.kind.name) },
@@ -419,10 +454,12 @@ class MapLayer(
         camera(st)
     }
 
+    private fun routeShown(st: NavState): Route? =
+        st.trip?.route ?: st.options.getOrNull(st.chosen)?.let { it.trip?.route ?: it.route }
+
     private fun route(s: Style, st: NavState) {
         val opts = if (st.mode == Mode.PREVIEW) st.options to st.chosen else null
-        val r =
-            st.trip?.route ?: st.options.getOrNull(st.chosen)?.let { it.trip?.route ?: it.route }
+        val r = routeShown(st)
         if (opts != drawnOptions) {
             drawnOptions = opts
             s.set(

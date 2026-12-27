@@ -132,12 +132,12 @@ fun SpeedBadge(st: NavState, modifier: Modifier) {
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    "${st.mph}",
+                    "${Units.speed(st.mph)}",
                     fontSize = 27.sp,
                     fontWeight = FontWeight.Black,
                     lineHeight = 28.sp,
                 )
-                Text("mph", fontSize = 11.sp, lineHeight = 12.sp)
+                Text(Units.label, fontSize = 11.sp, lineHeight = 12.sp)
             }
         }
         if (st.limitMph > 0) LimitSign(st.limitMph, Modifier.offset(x = (-10).dp), 52)
@@ -155,7 +155,7 @@ fun LimitSign(mph: Int, modifier: Modifier = Modifier, size: Int = 46) =
         border = BorderStroke((size * 0.12f).dp, Color(0xFFD5202B)),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text("$mph", fontWeight = FontWeight.Black, fontSize = (size * 0.38f).sp)
+            Text("${Units.limit(mph)}", fontWeight = FontWeight.Black, fontSize = (size * 0.38f).sp)
         }
     }
 

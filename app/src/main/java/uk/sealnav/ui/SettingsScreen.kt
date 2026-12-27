@@ -97,8 +97,57 @@ fun SettingsScreen(close: () -> Unit) {
                         TextButton({ Store.update { it.copy(factor = 1.0) } }) { Text("Reset") }
                     }
                 }
+                Group("Country and driving") {
+                    var countries by remember { mutableStateOf(false) }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { countries = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Country you're from", color = soft, fontSize = 13.5.sp)
+                            Text(country(s.home).name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        }
+                        Text(
+                            "Change",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (countries)
+                        CountryPicker({ countries = false }) { c ->
+                            Store.update { it.copy(home = c.code, leftHand = !c.left) }
+                            Nav.units()
+                            countries = false
+                        }
+                    Text("Steering wheel")
+                    Choice(listOf("On the right", "On the left"), if (s.leftHand) 1 else 0) { i ->
+                        Store.update { it.copy(leftHand = i == 1) }
+                    }
+                    Text("Distances and speed")
+                    Choice(listOf("Local", "Miles", "Kilometres"), s.units) { i ->
+                        Store.update { it.copy(units = i) }
+                        Nav.units()
+                    }
+                    Text(
+                        "Local follows the road signs of the country you're driving in.",
+                        color = soft,
+                        fontSize = 13.5.sp,
+                    )
+                }
                 Group("Battery level from the car") { CarBatteryRow() }
                 Group("Charging") {
+                    Text("Chargers on the map")
+                    Choice(listOf("Nearby", "All"), if (s.allChargers) 1 else 0) { i ->
+                        Store.update { it.copy(allChargers = i == 1) }
+                    }
+                    Text(
+                        "Nearby shows those within 5 miles of your route, or 50 miles of you when there is no route.",
+                        color = soft,
+                        fontSize = 13.5.sp,
+                    )
                     Text("Slowest charger to use")
                     val kws = listOf(50, 100, 150)
                     Choice(kws.map { "$it kW" }, kws.indexOf(s.minKw).coerceAtLeast(0)) { i ->
@@ -162,6 +211,13 @@ fun SettingsScreen(close: () -> Unit) {
                     }
                     Toggle("Speed limit warnings", "When you're over, or a lower limit is coming.", s.speedAlerts) { v ->
                         Store.update { it.copy(speedAlerts = v) }
+                    }
+                    Toggle(
+                        "Speed limit without a route",
+                        "Sends your position to the map service while you drive.",
+                        s.freeLimit,
+                    ) { v ->
+                        Store.update { it.copy(freeLimit = v) }
                     }
                     Toggle("Sharp bend warnings", null, s.bendAlerts) { v ->
                         Store.update { it.copy(bendAlerts = v) }
@@ -333,6 +389,25 @@ private fun Field(
             KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
     )
 }
+
+@Composable
+private fun CountryPicker(close: () -> Unit, pick: (Country) -> Unit) =
+    AlertDialog(
+        close,
+        confirmButton = { TextButton(close) { Text("Cancel") } },
+        title = { Text("Country you're from") },
+        text = {
+            LazyColumn {
+                items(COUNTRIES) { c ->
+                    Text(
+                        c.name,
+                        Modifier.fillMaxWidth().clickable { pick(c) }.padding(vertical = 13.dp),
+                        fontSize = 17.sp,
+                    )
+                }
+            }
+        },
+    )
 
 @Composable
 private fun CarBatteryRow() {

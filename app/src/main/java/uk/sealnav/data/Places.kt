@@ -1,6 +1,7 @@
 package uk.sealnav.data
 
 import org.json.JSONObject
+import uk.sealnav.core.COUNTRIES
 import uk.sealnav.core.Pt
 import uk.sealnav.core.metres
 
@@ -39,7 +40,7 @@ object Places {
                 val bias = near?.let { "&lat=${it.lat}&lon=${it.lon}" } ?: ""
                 return parseTomTom(
                     Net.get(
-                        "https://api.tomtom.com/search/2/search/${Net.enc(t)}.json?countrySet=GB,IE&limit=10&typeahead=true&language=en-GB$bias&key=${Net.enc(tomtomKey)}"
+                        "https://api.tomtom.com/search/2/search/${Net.enc(t)}.json?countrySet=${COUNTRIES.joinToString(",") { it.code }}&limit=10&typeahead=true&language=en-GB$bias&key=${Net.enc(tomtomKey)}"
                     )
                 )
             } catch (e: HttpError) {
@@ -50,8 +51,9 @@ object Places {
                 ?: "&lat=52.8&lon=-1.6&zoom=6"
         return parsePhoton(
             Net.get(
-                "https://photon.komoot.io/api/?q=${Net.enc(t)}&limit=12&lang=en&bbox=-10.8,49.8,2.1,60.9$bias"
-            )
+                "https://photon.komoot.io/api/?q=${Net.enc(t)}&limit=15&lang=en&bbox=-25,34,34.6,71.5$bias"
+            ),
+            here(near),
         )
     }
 
@@ -83,7 +85,11 @@ object Places {
         )
     }
 
-    fun parsePhoton(json: String): List<Place> {
+    /** The country the driver is in, or comes from when that isn't known. */
+    private fun here(p: Pt?) = p?.let { Pois.countryAt(it) } ?: Store.settings.value.home
+
+    /** Places outside the [local] country say which country they are in. */
+    fun parsePhoton(json: String, local: String = "GB"): List<Place> {
         val f = JSONObject(json).getJSONArray("features")
         val out = ArrayList<Place>()
         for (i in 0 until f.length()) {
@@ -107,7 +113,15 @@ object Places {
                     .distinct()
                     .joinToString(", ")
                     .ifEmpty { p.str("country") }
-            val place = Place(name, detail, Pt(c.getDouble(1), c.getDouble(0)))
+            val cc = p.str("countrycode").uppercase()
+            val abroad = cc.isNotEmpty() && cc != local
+            val place =
+                Place(
+                    name,
+                    if (abroad && !detail.endsWith(p.str("country"))) "$detail, ${p.str("country")}"
+                    else detail,
+                    Pt(c.getDouble(1), c.getDouble(0)),
+                )
             if (out.none { it.name == name && metres(it.pos, place.pos) < 400 }) out.add(place)
         }
         return out

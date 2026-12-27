@@ -52,6 +52,16 @@ data class Settings(
     /** Over the limit, and lower limits ahead. */
     val speedAlerts: Boolean = true,
     val bendAlerts: Boolean = true,
+    /** Country the driver comes from. */
+    val home: String = "GB",
+    /** Steering wheel on the left of the car. */
+    val leftHand: Boolean = false,
+    /** 0 follows the country being driven in, 1 miles, 2 kilometres. */
+    val units: Int = 0,
+    /** Look up the limit when no route is running, which sends the position to the map service. */
+    val freeLimit: Boolean = true,
+    /** Draw every charger on the map, not just those near the route or the car. */
+    val allChargers: Boolean = false,
 ) {
     val car
         get() = CARS.firstOrNull { it.id == carId } ?: CARS[0]
@@ -107,6 +117,11 @@ object Store {
                 p.getBoolean("alertsOnly", false),
                 p.getBoolean("speedAlerts", true),
                 p.getBoolean("bendAlerts", true),
+                p.getString("country", null) ?: phoneCountry(),
+                p.getBoolean("leftHand", !country(phoneCountry()).left),
+                p.getInt("units", 0),
+                p.getBoolean("freeLimit", true),
+                p.getBoolean("allChargers", false),
             )
         home.value = place(p.getString("home", null))
         work.value = place(p.getString("work", null))
@@ -119,6 +134,8 @@ object Store {
         parked.value = x
         put("parked", x?.json()?.toString())
     }
+
+    private fun phoneCountry() = country(java.util.Locale.getDefault().country).code
 
     /** A different car starts again from standard consumption. */
     fun choose(c: Car) = update {
@@ -154,6 +171,11 @@ object Store {
             .putBoolean("alertsOnly", s.alertsOnly)
             .putBoolean("speedAlerts", s.speedAlerts)
             .putBoolean("bendAlerts", s.bendAlerts)
+            .putString("country", s.home)
+            .putBoolean("leftHand", s.leftHand)
+            .putInt("units", s.units)
+            .putBoolean("freeLimit", s.freeLimit)
+            .putBoolean("allChargers", s.allChargers)
             .apply()
     }
 

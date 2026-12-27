@@ -7,7 +7,7 @@ import uk.sealnav.core.*
 data class Camera(val pos: Pt, val mph: Int)
 
 /**
- * Chargers and speed cameras for the whole UK, bundled so they load instantly and work with no
+ * Chargers for the UK and Europe, and UK speed cameras, bundled so they load instantly and work with no
  * signal.
  */
 object Pois {
@@ -31,11 +31,15 @@ object Pois {
             c.assets.open("chargers.tsv").bufferedReader().useLines { l ->
                 l.mapNotNull(::charger).toList()
             }
+        val eu =
+            c.assets.open("chargers_eu.tsv").bufferedReader().useLines { l ->
+                l.mapNotNull(::charger).toList()
+            }
         val cam =
             c.assets.open("cameras.tsv").bufferedReader().useLines { l ->
                 l.mapNotNull(::camera).toList()
             }
-        set(ch, cam)
+        set(ch + eu, cam)
     }
 
     fun set(ch: List<Charger>, cam: List<Camera>) {
@@ -57,6 +61,7 @@ object Pois {
             f[6],
             f.getOrElse(7) { "" }.split(',').filter { it.isNotEmpty() },
             f.getOrElse(8) { "" },
+            f.getOrElse(9) { "GB" },
         )
     }
 
@@ -93,7 +98,7 @@ object Pois {
                 val off = sn.offM / 1000 * 1.35
                 when {
                     sn.offM > offKm * 1000 -> null
-                    farSide(r, c.pos, sn) ->
+                    farSide(r, c.pos, sn, country(c.country).left) ->
                         Site(c, sn.alongKm, off + 5, off * 1.6 + 6, farSide = true)
                     else -> Site(c, sn.alongKm, off)
                 }
@@ -101,14 +106,15 @@ object Pois {
     }
 
     /**
-     * True for services beside a fast road but on its right. The UK drives on the left, so those
-     * usually belong to the other carriageway. A first guess only: the planner measures the real
+     * True for services beside a fast road but across it: on its right where traffic drives on the
+     * left, as in the UK, and on its left elsewhere. Those usually belong to the other carriageway. A first guess only: the planner measures the real
      * way in if it still wants to stop there.
      */
-    fun farSide(r: Route, p: Pt, at: Snap): Boolean {
+    fun farSide(r: Route, p: Pt, at: Snap, left: Boolean = true): Boolean {
         if (at.offM !in 25.0..600.0 || r.speedAt(at.alongKm) < 85) return false
         val ahead = bearing(r.pointAt(at.alongKm - 0.3), r.pointAt(at.alongKm + 0.3))
-        return Math.floorMod((bearing(at.point, p) - ahead).toInt(), 360) in 20..160
+        return Math.floorMod((bearing(at.point, p) - ahead).toInt(), 360) in
+            (if (left) 20..160 else 200..340)
     }
 
     /** Rough position first, so the exact search only looks at a few kilometres of road. */
@@ -124,6 +130,38 @@ object Pois {
             }
         }
         return r.cum[best]
+    }
+
+    /** Chargers for the map: within [NEAR_ROUTE_M] of the route, or [NEAR_ME_M] of a place without one. */
+    fun around(r: Route?, p: Pt?, s: Settings): List<Charger> {
+        if (r == null)
+            return if (p == null) emptyList()
+            else chargerGrid.near(p, NEAR_ME_M).filter { usable(it, s) }
+        val seen = LinkedHashSet<Charger>()
+        var km = 0.0
+        while (km < r.km + 2) {
+            seen.addAll(chargerGrid.near(r.pointAt(minOf(km, r.km)), NEAR_ROUTE_M))
+            km += 2
+        }
+        return seen.filter { usable(it, s) }
+    }
+
+    const val NEAR_ME_M = 50 * 1609.344
+    const val NEAR_ROUTE_M = 5 * 1609.344
+
+    /** The country at a place, from the chargers around it, so it works with no signal. */
+    fun countryAt(p: Pt): String? {
+        for (km in listOf(15, 60, 250)) {
+            val l = chargerGrid.near(p, km * 1000.0)
+            if (l.isEmpty()) continue
+            return l.sortedBy { metres(p, it.pos) }
+                .take(3)
+                .groupingBy { it.country }
+                .eachCount()
+                .maxByOrNull { it.value }!!
+                .key
+        }
+        return null
     }
 
     /** The charger drawn at this spot. */
@@ -160,7 +198,7 @@ object Pois {
                 else
                     parseOcm(
                         Net.get(
-                            "https://api.openchargemap.io/v3/poi?countrycode=GB&maxresults=1000&distance=4&distanceunit=KM" +
+                            "https://api.openchargemap.io/v3/poi?maxresults=1000&distance=4&distanceunit=KM" +
                                 "&connectiontypeid=33&minpowerkw=50&compact=false&verbose=false&key=${Net.enc(key)}&polyline=${Net.enc(Polyline.encode(part, 1e5))}",
                             timeoutMs = 9000,
                             retries = 0,

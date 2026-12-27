@@ -56,7 +56,7 @@ object Advice {
             var k = alongKm
             while (k < endKm) {
                 val step = min(1.0, endKm - k)
-                val v = t.route.speedAt(k + step / 2).let { if (it > 75) min(113.0, it * 1.12) else it }
+                val v = t.route.speedAt(k + step / 2).let { if (it > 75) min(max(113.0, it), it * 1.12) else it }
                 if (v > cap)
                     saved +=
                         (t.car.kwhPerKm(v, t.cond.tempC) - t.car.kwhPerKm(cap, t.cond.tempC)) *

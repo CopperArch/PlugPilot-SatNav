@@ -31,6 +31,70 @@ fun road(
 
 class CoreTest {
     @Test
+    fun chargersOnTheMap() {
+        val r = road(100, 110.0)
+        fun at(p: Pt, n: String) = Charger(n, p, 150.0, 4, "")
+        val mid = r.pointAt(50.0)
+        val beside = at(Pt(mid.lat, mid.lon + 0.05), "beside")
+        val away = at(Pt(mid.lat, mid.lon + 0.4), "away")
+        val far = at(Pt(mid.lat + 2, mid.lon), "far")
+        Pois.set(listOf(beside, away, far), emptyList())
+        assertEquals(listOf(beside), Pois.around(r, mid, Settings()))
+        assertEquals(setOf(beside, away), Pois.around(null, mid, Settings()).toSet())
+        assertTrue(Pois.around(null, null, Settings()).isEmpty())
+    }
+
+    @Test
+    fun europeanChargers() {
+        val a = File("src/main/assets")
+        val eu = File(a, "chargers_eu.tsv").readLines()
+        val ch = eu.mapNotNull(Pois::charger)
+        assertEquals(eu.size, ch.size)
+        assertTrue(ch.size > 30_000)
+        assertTrue(ch.all { x -> x.country != "GB" && COUNTRIES.any { it.code == x.country } })
+        Pois.set(File(a, "chargers.tsv").readLines().mapNotNull(Pois::charger) + ch, emptyList())
+        for ((at, code) in
+            listOf(
+                Pt(53.8, -1.55) to "GB",
+                Pt(51.12, 1.3) to "GB",
+                Pt(50.95, 1.86) to "FR",
+                Pt(52.52, 13.4) to "DE",
+                Pt(53.35, -6.26) to "IE",
+                Pt(40.4, -3.7) to "ES",
+                Pt(41.9, 12.5) to "IT",
+            )) assertEquals(code, Pois.countryAt(at))
+    }
+
+    @Test
+    fun kilometresAbroad() {
+        try {
+            Units.metric = true
+            Units.signsMetric = true
+            // Every European limit survives being kept in mph
+            for (k in 20..130 step 10) assertEquals(k, Units.limit((k / 1.609344).let(Math::round).toInt()))
+            assertEquals("300 m", miles(295.0))
+            assertEquals("2.5 km", miles(2500.0))
+            assertEquals("300 metres", Guide.spoken(310.0))
+        } finally {
+            Units.metric = false
+            Units.signsMetric = false
+        }
+        assertEquals(30, Units.limit(30))
+        val json = """{"edges":[{"length":1.0,"speed_limit":130},{"length":1.0,"speed_limit":50}]}"""
+        assertEquals(listOf(81, 31), Routing.parseLimits(json, 0.0, true).map { it.mph })
+        assertEquals(listOf(0, 30), Routing.parseLimits(json, 0.0).map { it.mph })
+    }
+
+    @Test
+    fun servicesAcrossTheRoad() {
+        val r = road(10, 110.0)
+        val east = Pt(51.0 + 5 / 111.195, -1.5 + 0.1 / 69.9)
+        val at = r.snap(east, 0.0, 10.0)
+        assertTrue(Pois.farSide(r, east, at, left = true))
+        assertFalse(Pois.farSide(r, east, at, left = false))
+    }
+
+    @Test
     fun spokenRequests() {
         assertEquals("mute", Spoken.of("geo.action:?act=mute")?.act)
         assertEquals(Kind.CRASH, Spoken.of("geo.action:?act=report_crash&accident_type=major")?.report)

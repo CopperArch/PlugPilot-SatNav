@@ -4,10 +4,10 @@
 Plug Pilot SatNav: EV Charging
 
 ## Short description (80 max)
-UK sat nav with smart EV charging stops, charger prices and camera alerts.
+EV sat nav for the UK and Europe that plans your charging stops for you.
 
 ## Full description (4000 max)
-Plug Pilot is a sat nav made for driving an electric car in the UK. Enter a destination and it plans the route, chooses where to charge and tells you how long to stay.
+Plug Pilot is a sat nav made for driving an electric car in the UK and Europe. Enter a destination and it plans the route, chooses where to charge and tells you how long to stay.
 
 CHARGING PLANNED FOR YOU
 • Picks rapid chargers along your route and shows your battery level at each stop
@@ -17,12 +17,14 @@ CHARGING PLANNED FOR YOU
 • Lets you choose preferred networks and how much battery to keep in reserve
 
 KNOW BEFORE YOU PLUG IN
-Tap a charger to see its plug types and power. Where the network publishes it, you also see how many plugs are free, the price per kWh and the estimated cost to charge your car. Over 6,000 UK rapid charging sites are built in.
+Tap a charger to see its plug types and power. Where the network publishes it, you also see how many plugs are free, the price per kWh and the estimated cost to charge your car. Over 6,000 rapid charging sites in the UK and over 35,000 in the rest of Europe are built in. Live availability and prices are for the UK only.
 
 CLEAR DIRECTIONS
 • Spoken turn-by-turn directions
 • 3D map with light and dark modes
-• Speed limits and your current speed
+• Speed limits and your current speed, with or without a route
+• Miles or kilometres, changing by themselves when you cross a border
+• Tells you which side to drive on when that changes
 • Speed camera warnings
 • Automatic rerouting if you miss a turn
 • Options to avoid tolls, motorways and ferries
@@ -38,7 +40,7 @@ No account, no adverts and no tracking. Your saved places stay on your phone.
 
 GOOD TO KNOW
 • Battery planning covers 76 popular electric cars from 24 makers. If yours is missing, pick the closest match and the app learns from your driving.
-• Covers the UK. An internet connection is needed to plan routes and load new areas of the map.
+• Covers the UK and most of Europe. Speed camera locations are for the UK only. An internet connection is needed to plan routes and load new areas of the map.
 • Road closures cover motorways and major A roads in England, and need your own free National Highways key, which you add in Settings.
 • Live traffic needs your own TomTom key, also added in Settings.
 • Battery, cost and arrival figures are estimates. Charger status and prices come from the networks and can be out of date.
@@ -53,7 +55,7 @@ First release: route planning with charging stops, spoken directions, charger pr
 
 ## Settings
 - Type: App. Category: Maps & Navigation. Free. Contains ads: No.
-- Countries: United Kingdom only (the charger and camera data is UK only).
+- Countries: United Kingdom first. The other European countries in core/Region.kt can be added.
 - Target age: 18 and over.
 - Email: [CONTACT EMAIL], shown publicly. Privacy policy: [PUBLIC WEB ADDRESS OF privacy-policy.html]
 - App access: all features available without sign-in.

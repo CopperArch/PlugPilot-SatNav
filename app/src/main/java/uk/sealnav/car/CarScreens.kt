@@ -36,6 +36,15 @@ private fun limit(c: CarContext, type: Int, most: Int) = runCatching {
     .coerceIn(1, most)
 
 fun distance(m: Double): Distance {
+    if (Units.metric) {
+        val d = m.coerceAtLeast(0.0)
+        return when {
+            d < 950 -> Distance.create((d / 10).roundToInt() * 10.0, Distance.UNIT_METERS)
+            d < 9950 ->
+                Distance.create((d / 100).roundToInt() / 10.0, Distance.UNIT_KILOMETERS_P1)
+            else -> Distance.create((d / 1000).roundToInt().toDouble(), Distance.UNIT_KILOMETERS)
+        }
+    }
     val mi = m.coerceAtLeast(0.0) / 1609.344
     return if (mi < 0.19)
         Distance.create(

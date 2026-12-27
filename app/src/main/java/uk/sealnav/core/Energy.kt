@@ -106,7 +106,7 @@ class EnergyProfile(private val cum: DoubleArray, private val stepKm: Double) {
                         cos(Math.toRadians(cond.windFromDeg - route.bearingAt(mid)))
                 // Routers give average speeds. On fast roads people cruise nearer the limit, which
                 // uses more
-                val v = route.speedAt(mid).let { if (it > 75) minOf(113.0, it * 1.12) else it }
+                val v = route.speedAt(mid).let { if (it > 75) minOf(maxOf(113.0, it), it * 1.12) else it }
                 val level = car.kwhPerKm(v, cond.tempC, head) * step * factor
                 cum[i + 1] = cum[i] + level + car.climbKwh(height(a + step) - height(a))
             }

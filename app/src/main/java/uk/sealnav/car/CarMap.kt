@@ -21,6 +21,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import uk.sealnav.core.Units
 import uk.sealnav.PlugPilotApp
 import uk.sealnav.core.Pt
 import uk.sealnav.data.Reports
@@ -245,15 +246,15 @@ class CarMap(private val car: CarContext, private val life: Lifecycle) :
         val on = s.active || s.mph > 5
         val over = s.limitMph > 0 && s.mph > s.limitMph + 2
         speed.visibility = if (on) View.VISIBLE else View.GONE
-        speed.text = "${s.mph}"
+        speed.text = "${Units.speed(s.mph)}"
         speed.setTextColor(Color.WHITE)
         speed.background = round(if (over) 0xFFE5484D.toInt() else 0xF018212D.toInt())
         limit.visibility = if (on && s.limitMph > 0) View.VISIBLE else View.GONE
-        limit.text = "${s.limitMph}"
+        limit.text = "${Units.limit(s.limitMph)}"
         val a = s.alert
         alert.visibility = if (a != null) View.VISIBLE else View.GONE
         if (a != null) {
-            alert.text = a.title + (if (a.mph > 0) " ${a.mph}" else "") + "  " + miles(a.metres)
+            alert.text = a.title + (if (a.mph > 0) " ${Units.limit(a.mph)}" else "") + "  " + miles(a.metres)
             alert.background =
                 GradientDrawable().apply {
                     cornerRadius = px(16).toFloat()
