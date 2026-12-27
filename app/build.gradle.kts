@@ -15,8 +15,8 @@ android {
         applicationId = "uk.sealnav"
         minSdk = 29
         targetSdk = 36
-        versionCode = 130
-        versionName = "1.3.0"
+        versionCode = 131
+        versionName = "1.3.1"
         // Address of the community report server. Empty: reports stay on this phone.
         buildConfigField("String", "HIGHWAYS_KEY", "\"${providers.gradleProperty("highwaysKey").getOrElse("")}\"")
         buildConfigField("String", "HIGHWAYS_URL", "\"${providers.gradleProperty("highwaysUrl").getOrElse("https://api.data.nationalhighways.co.uk")}\"")

@@ -193,6 +193,9 @@ fun PreviewCard(st: NavState, wide: Boolean, show: (Charger) -> Unit, battery: (
                     fontSize = 14.sp,
                 )
             }
+            Networks.beforeTrip(stops.map { it.charger }) { ChargerDetails.saved(it).card }?.let {
+                Text(it, Modifier.padding(bottom = 12.dp), color = Amber, fontSize = 14.sp)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Quiet("Clear") { Nav.stop() }
                 Quiet("Demo") { if (t != null) Nav.start(true) }

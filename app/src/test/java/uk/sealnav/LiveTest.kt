@@ -78,6 +78,22 @@ class LiveTest {
         assertEquals(20, Routing.limitHere(leeds))
     }
 
+    private fun far(name: String, lat: Double, lon: Double, atLeast: Double) {
+        val t = trip(name, Pt(53.8, -1.55), Pt(lat, lon), 90.0, minStops = 4)
+        assertTrue("${t.route.km}", t.route.km > atLeast)
+        // One set of instructions: only the end arrives, and nothing sets off in the middle of the road
+        assertEquals(1, t.route.steps.count { it.turn == Turn.ARRIVE })
+        assertTrue(t.route.steps.zipWithNext().all { (a, b) -> b.alongKm >= a.alongKm - 0.001 })
+    }
+
+    @Test fun leedsGdansk() = far("Gdansk", 54.348, 18.654, 1800.0)
+
+    @Test fun leedsLisbon() = far("Lisbon", 38.72, -9.14, 2100.0)
+
+    @Test fun leedsAthens() = far("Athens", 37.98, 23.73, 2800.0)
+
+    @Test fun leedsTromso() = far("Tromso", 69.65, 18.96, 3000.0)
+
     @Test
     fun londonEdinburgh() {
         trip("Edinburgh", Pt(51.5, -0.12), Pt(55.95, -3.19), 90.0, minStops = 1)

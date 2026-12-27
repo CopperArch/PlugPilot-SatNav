@@ -4,14 +4,20 @@
 Plug Pilot SatNav: EV Charging
 
 ## Short description (80 max)
-EV sat nav for the UK and Europe that plans your charging stops for you.
+Plans electric car routes with charging stops, stop times and arrival battery.
 
 ## Full description (4000 max)
-Plug Pilot is a sat nav made for driving an electric car in the UK and Europe. Enter a destination and it plans the route, chooses where to charge and tells you how long to stay.
+Plug Pilot is a sat nav for electric cars that plans the whole trip in the UK and Europe: the route, which charging stations to stop at along the way, how long to stay at each one, and when you'll arrive. Enter a destination and your battery level, and it does the rest.
+
+YOUR PLAN SHOWS
+• Every charging stop on the route, with the network, power and number of plugs
+• The minutes to charge at each stop, and the battery level when you arrive and leave
+• Total journey time including charging, arrival time and battery left at the end
+• Up to three routes to choose from
 
 CHARGING PLANNED FOR YOU
-• Picks rapid chargers along your route and shows your battery level at each stop
-• Tells you how long to charge, so you don't wait longer than you need to
+• Picks rapid chargers that suit your car, so you don't wait longer than you need to
+• Tells you which networks to sign up with before you set off, and links to their websites
 • Allows for speed, temperature, wind and hills
 • Learns from your own driving
 • Lets you choose preferred networks and how much battery to keep in reserve
@@ -25,6 +31,7 @@ CLEAR DIRECTIONS
 • Speed limits and your current speed, with or without a route
 • Miles or kilometres, changing by themselves when you cross a border
 • Tells you which side to drive on when that changes
+• Long trips across Europe planned in one go
 • Speed camera warnings
 • Automatic rerouting if you miss a turn
 • Options to avoid tolls, motorways and ferries

@@ -6,7 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uk.sealnav.core.*
 
-data class Via(val pos: Pt, val heading: Double? = null)
+/** [through] marks a point that is only passed, where two parts of a long route join. */
+data class Via(val pos: Pt, val heading: Double? = null, val through: Boolean = false)
 
 data class Prefs(
     val tolls: Boolean = true,
@@ -42,12 +43,133 @@ object Routing {
 
     // ---- Valhalla ----
 
+    /** The public server refuses more than 1,500 km in one request, measured straight between the points. */
+    private const val MOST_M = 1_350_000.0
+
+    /** A route of any length: long ones are asked for in parts and joined. */
     suspend fun valhalla(
         vias: List<Via>,
         prefs: Prefs,
         alternatives: Int = 0,
         avoid: List<Pt> = emptyList(),
     ): List<Route> {
+        val parts = parts(split(vias) { a, b -> skeleton(a, b) })
+        if (parts.size == 1) return parseValhalla(ask(parts[0], prefs, alternatives, avoid))
+        val trips = parts.map { JSONObject(ask(it, prefs, 0, avoid)).getJSONObject("trip") }
+        return listOf(trip(join(trips, parts.map { it.last().through })))
+    }
+
+    /** Puts passing points into any single stretch too long for one request. */
+    suspend fun split(vias: List<Via>, between: suspend (Pt, Pt) -> List<Pt>): List<Via> {
+        val out = arrayListOf(vias[0])
+        for (v in vias.drop(1)) {
+            val a = out.last()
+            if (metres(a.pos, v.pos) > MOST_M) {
+                val line = between(a.pos, v.pos)
+                var last = a.pos
+                for (i in 1 until line.size - 1) {
+                    // Far enough on, or the next point would be too far
+                    if (metres(last, line[i]) < 900_000) continue
+                    if (metres(line[i], v.pos) < 150_000) break
+                    // Widely spaced points are a ferry or tunnel, not a road to stop on
+                    if (metres(line[i - 1], line[i]) > 400 || metres(line[i], line[i + 1]) > 400)
+                        continue
+                    out.add(Via(line[i], bearing(line[i], line[i + 1]), through = true))
+                    last = line[i]
+                }
+            }
+            out.add(v)
+        }
+        return out
+    }
+
+    /** Groups the points into requests the server accepts; each starts where the last one ended. */
+    fun parts(vias: List<Via>): List<List<Via>> {
+        val out = ArrayList<List<Via>>()
+        var part = arrayListOf(vias[0])
+        var m = 0.0
+        for (v in vias.drop(1)) {
+            val d = metres(part.last().pos, v.pos)
+            if (part.size > 1 && (m + d > MOST_M || part.last().through || part.size >= 18)) {
+                out.add(part)
+                part = arrayListOf(part.last())
+                m = 0.0
+            }
+            part.add(v)
+            m += d
+        }
+        out.add(part)
+        return out
+    }
+
+    /** The rough line of a very long route, from the same provider's service without that limit. */
+    private suspend fun skeleton(a: Pt, b: Pt): List<Pt> {
+        val o =
+            JSONObject(
+                try {
+                    Net.get(
+                        "https://routing.openstreetmap.de/routed-car/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=polyline6&steps=false",
+                        timeoutMs = 30000,
+                        retries = 1,
+                    )
+                } catch (e: HttpError) {
+                    if (e.code == 400) throw PlanError("No road route found to that place.")
+                    throw e
+                }
+            )
+        return Polyline.decode(o.getJSONArray("routes").getJSONObject(0).getString("geometry"))
+    }
+
+    /** One trip out of several. [passing] says, for each part, whether its end is only passed through. */
+    fun join(trips: List<JSONObject>, passing: List<Boolean>): JSONObject {
+        val legs = ArrayList<JSONObject>()
+        var time = 0.0
+        var toll = false
+        var ferry = false
+        trips.forEachIndexed { n, t ->
+            val s = t.getJSONObject("summary")
+            time += s.getDouble("time")
+            toll = toll || s.optBoolean("has_toll")
+            ferry = ferry || s.optBoolean("has_ferry")
+            val l = t.getJSONArray("legs")
+            for (i in 0 until l.length()) {
+                val leg = l.getJSONObject(i)
+                if (i == 0 && n > 0 && passing[n - 1]) legs[legs.lastIndex] = weld(legs.last(), leg)
+                else legs.add(leg)
+            }
+        }
+        return JSONObject()
+            .put("legs", JSONArray(legs))
+            .put(
+                "summary",
+                JSONObject().put("time", time).put("has_toll", toll).put("has_ferry", ferry),
+            )
+    }
+
+    /** Two legs as one, without the arriving and setting off in the middle. */
+    private fun weld(a: JSONObject, b: JSONObject): JSONObject {
+        val line = Polyline.decode(a.getString("shape"))
+        val more = Polyline.decode(b.getString("shape"))
+        val m = JSONArray()
+        val x = a.getJSONArray("maneuvers")
+        for (i in 0 until x.length()) if (x.getJSONObject(i).getInt("type") !in 4..6) m.put(x.getJSONObject(i))
+        val y = b.getJSONArray("maneuvers")
+        for (i in 0 until y.length()) {
+            val o = y.getJSONObject(i)
+            if (o.getInt("type") in 1..3 && m.length() > 0) {
+                val p = m.getJSONObject(m.length() - 1)
+                p.put("time", p.getDouble("time") + o.getDouble("time"))
+            } else m.put(o.put("begin_shape_index", o.getInt("begin_shape_index") + line.size - 1))
+        }
+        return JSONObject().put("shape", Polyline.encode(line + more.drop(1))).put("maneuvers", m)
+    }
+
+    private suspend fun ask(
+        vias: List<Via>,
+        prefs: Prefs,
+        alternatives: Int,
+        avoid: List<Pt>,
+    ): String {
         val loc = JSONArray()
         vias.forEach { v ->
             loc.put(
@@ -86,7 +208,7 @@ object Routing {
                 if (e.code == 400) throw PlanError("No road route found to that place.")
                 else throw e
             }
-        return parseValhalla(text)
+        return text
     }
 
     fun parseValhalla(json: String): List<Route> {

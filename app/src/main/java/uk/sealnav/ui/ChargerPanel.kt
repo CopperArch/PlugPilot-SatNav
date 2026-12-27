@@ -115,9 +115,9 @@ fun ChargerCard(c: Charger, st: NavState, close: () -> Unit, go: (() -> Unit)?) 
                 val facts =
                     listOfNotNull(
                         info.hours.ifEmpty { null },
-                        if (info.card) "Card payment" else null,
                     )
                 if (facts.isNotEmpty()) Text(facts.joinToString(" · "), fontSize = 14.sp)
+                PayBox(c, info.card)
                 if (info.notes.isNotEmpty())
                     Text(
                         info.notes,
@@ -153,6 +153,34 @@ fun ChargerCard(c: Charger, st: NavState, close: () -> Unit, go: (() -> Unit)?) 
             }
         }
     }
+
+/** How to pay, and the network's website so it can be sorted out before the trip. */
+@Composable
+private fun PayBox(c: Charger, card: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pay = Networks.pay(c, card)
+    val web = Networks.website(c)
+    Column {
+        Text(
+            Networks.advice(c, card),
+            color = if (pay == Pay.CARD || pay == Pay.ON_THE_SPOT) Teal else Amber,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+        )
+        if (web != null) {
+            Spacer(Modifier.height(8.dp))
+            Quiet("Join or pay online") {
+                if (!Updates.open(context, web)) Nav.notice("No web browser on this phone")
+            }
+            Text(
+                web.substringAfter("://").removePrefix("www.").substringBefore('/'),
+                Modifier.padding(top = 4.dp),
+                color = soft,
+                fontSize = 12.5.sp,
+            )
+        }
+    }
+}
 
 @Composable
 private fun PlugRow(p: Plug) =

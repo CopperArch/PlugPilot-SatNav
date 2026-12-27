@@ -40,7 +40,7 @@ object Places {
                 val bias = near?.let { "&lat=${it.lat}&lon=${it.lon}" } ?: ""
                 return parseTomTom(
                     Net.get(
-                        "https://api.tomtom.com/search/2/search/${Net.enc(t)}.json?countrySet=${COUNTRIES.joinToString(",") { it.code }}&limit=10&typeahead=true&language=en-GB$bias&key=${Net.enc(tomtomKey)}"
+                        "https://api.tomtom.com/search/2/search/${Net.enc(t)}.json?countrySet=${COUNTRIES.filter { it.code != "XK" }.joinToString(",") { it.code }}&limit=10&typeahead=true&language=en-GB$bias&key=${Net.enc(tomtomKey)}"
                     )
                 )
             } catch (e: HttpError) {

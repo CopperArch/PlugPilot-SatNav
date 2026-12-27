@@ -14,6 +14,8 @@ data class Charger(
     val plugs: String = "",
     /** Two-letter country code. */
     val country: String = "GB",
+    /** P pay on the spot, M membership or app needed, empty when not known. */
+    val pay: String = "",
 ) {
     val id
         get() = "%.4f,%.4f".format(java.util.Locale.ROOT, pos.lat, pos.lon)

@@ -427,9 +427,14 @@ class PreviewScreen(c: CarContext, private val map: CarMap) : Screen(c) {
             Nav.state
                 .map { listOf(it.mode, it.options, it.chosen, it.confirming) }
                 .distinctUntilChanged()
-                .collect {
+                .collectLatest {
                     if (Nav.state.value.mode == Mode.FREE) screenManager.popToRoot()
-                    else invalidate()
+                    else {
+                        invalidate()
+                        // Cars hold back quick updates and can drop one, which leaves the last trip listed
+                        delay(2_000)
+                        invalidate()
+                    }
                 }
         }
         carContext.onBackPressedDispatcher.addCallback(

@@ -31,6 +31,63 @@ fun road(
 
 class CoreTest {
     @Test
+    fun longRoutesInParts() = kotlinx.coroutines.runBlocking {
+        // 20 points a kilometre, due east for about 3,400 km
+        val line = (0..68_000).map { Pt(50.0, it * 0.0007) }
+        val v = Routing.split(listOf(Via(line.first()), Via(line.last()))) { _, _ -> line }
+        assertTrue(v.size >= 4 && v.drop(1).dropLast(1).all { it.through && it.heading != null })
+        val p = Routing.parts(v)
+        assertEquals(v.size - 1, p.size)
+        p.zipWithNext { a, b -> assertEquals(a.last(), b.first()) }
+        assertTrue(p.all { x -> x.zipWithNext { a, b -> metres(a.pos, b.pos) }.sum() < 1_500_000 })
+        // Charging stops add up too, without any single long stretch
+        val stops = (0..12).map { Via(Pt(50.0, it * 2.5)) }
+        val q = Routing.parts(stops)
+        assertTrue(q.size > 1 && q.flatten().distinct() == stops)
+        assertEquals(1, Routing.parts(stops.take(4)).size)
+    }
+
+    @Test
+    fun partsJoinIntoOneTrip() {
+        fun leg(a: Double, b: Double) =
+            """{"shape":"${Polyline.encode(listOf(Pt(50.0, a), Pt(50.0, (a + b) / 2), Pt(50.0, b))).replace("\\", "\\\\")}","maneuvers":[
+            {"type":1,"instruction":"Go.","time":60,"begin_shape_index":0},
+            {"type":10,"instruction":"Turn right.","time":120,"begin_shape_index":1},
+            {"type":4,"instruction":"Arrive.","time":0,"begin_shape_index":2}]}"""
+        fun trip(a: Double, b: Double) =
+            org.json.JSONObject("""{"legs":[${leg(a, b)}],"summary":{"time":180,"has_toll":${a > 0.5}}}""")
+        val passed = Routing.join(listOf(trip(0.0, 1.0), trip(1.0, 2.0)), listOf(true, false))
+        assertEquals(1, passed.getJSONArray("legs").length())
+        val m = passed.getJSONArray("legs").getJSONObject(0).getJSONArray("maneuvers")
+        assertEquals(listOf(1, 10, 10, 4), (0 until m.length()).map { m.getJSONObject(it).getInt("type") })
+        assertEquals(listOf(0, 1, 3, 4), (0 until m.length()).map { m.getJSONObject(it).getInt("begin_shape_index") })
+        assertEquals(180.0, m.getJSONObject(1).getDouble("time"), 0.01)
+        assertEquals(360.0, passed.getJSONObject("summary").getDouble("time"), 0.01)
+        assertTrue(passed.getJSONObject("summary").getBoolean("has_toll"))
+        val stop = Routing.join(listOf(trip(0.0, 1.0), trip(1.0, 2.0)), listOf(false, false))
+        assertEquals(2, stop.getJSONArray("legs").length())
+    }
+
+    @Test
+    fun payingForACharge() {
+        fun at(op: String, pay: String, cc: String = "GB") =
+            Charger("Site", Pt(52.0, -1.0), 150.0, 4, op, country = cc, pay = pay)
+        assertEquals(Pay.CARD, Networks.pay(at("Tesla", "M"), true))
+        assertEquals(Pay.SIGN_UP, Networks.pay(at("Tesla", "P"), false))
+        assertEquals(Pay.SIGN_UP, Networks.pay(at("Zest", "M"), false))
+        assertEquals(Pay.ON_THE_SPOT, Networks.pay(at("Osprey", "P"), false))
+        assertEquals(Pay.UNKNOWN, Networks.pay(at("Osprey", ""), false))
+        assertNull(Networks.beforeTrip(listOf(at("Osprey", "P"))) { false })
+        val t = Networks.beforeTrip(listOf(at("Tesla", ""), at("Zest", ""), at("Zest", ""))) { false }!!
+        assertTrue(t, t.contains("set off: Tesla.") && t.contains("not confirmed: Zest."))
+        val f = File("src/main/assets/networks.tsv").readLines()
+        assertTrue(f.size > 100 && f.all { it.split('\t').let { x -> x.size == 3 && x[2].startsWith("http") } })
+        Networks.load(f.asSequence())
+        assertTrue(Networks.website(at("InstaVolt", ""))!!.contains("instavolt"))
+        assertNull(Networks.website(at("", "")))
+    }
+
+    @Test
     fun chargersOnTheMap() {
         val r = road(100, 110.0)
         fun at(p: Pt, n: String) = Charger(n, p, 150.0, 4, "")

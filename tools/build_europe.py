@@ -5,7 +5,7 @@ Sources: Open Charge Map export, OpenStreetMap (Overpass, one file per country).
 Same columns as chargers.tsv, plus the country code. Run after build_data.py and add_details.py."""
 import collections, glob, json, math, os, re, sys
 ocm, osm, out = sys.argv[1:4]
-CC = 'AD AT BE BG CH CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MC MT NL NO PL PT RO SE SI SK SM'.split()
+CC = 'AD AT BE BG CH CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MC MT NL NO PL PT RO SE SI SK SM AL BA MD ME MK RS UA XK'.split()
 R = json.load(open(ocm + '/referencedata.json'))
 OPS = {o['ID']: o['Title'] for o in R['Operators']}
 USE = {u['ID']: u.get('Title') or '' for u in R['UsageTypes']}

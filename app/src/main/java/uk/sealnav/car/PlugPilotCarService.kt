@@ -138,7 +138,8 @@ class DriveSession : Session(), DefaultLifecycleObserver {
             if (Nav.state.value.pos == null) Nav.notice("Waiting for GPS")
             var n = 0
             while (Nav.state.value.pos == null && n++ < 60) delay(500)
-            if (at != null) Nav.preview(Places.nameOf(at))
+            if (at != null)
+                Nav.preview(if (text.isNullOrBlank()) Places.nameOf(at) else Place(text, "", at))
             else if (text != null)
                 try {
                     val p =

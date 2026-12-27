@@ -39,6 +39,7 @@ object Pois {
             c.assets.open("cameras.tsv").bufferedReader().useLines { l ->
                 l.mapNotNull(::camera).toList()
             }
+        c.assets.open("networks.tsv").bufferedReader().useLines(Networks::load)
         set(ch + eu, cam)
     }
 
@@ -62,6 +63,7 @@ object Pois {
             f.getOrElse(7) { "" }.split(',').filter { it.isNotEmpty() },
             f.getOrElse(8) { "" },
             f.getOrElse(9) { "GB" },
+            f.getOrElse(10) { "" },
         )
     }
 
