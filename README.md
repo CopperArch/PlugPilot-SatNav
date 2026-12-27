@@ -11,6 +11,10 @@ Sat nav for electric cars (76 models): live map, spoken turn-by-turn directions,
 Android Auto only shows navigation apps that came from a trusted source such as Google Play. Its "Unknown sources" developer setting does not cover this kind of app (developer.android.com/training/cars/testing). The proper way for a private app is a Google Play developer account with **Internal App Sharing** or an **internal test track**: upload the app, open the link on the phone, install it from there. Neither needs a public listing.
 Without that, the phone app still works by itself in a holder.
 
+Spoken requests come from the phone's assistant: "navigate to...", mute, end the trip, time to go, avoid tolls, report a crash. Android only offers them to apps that declare the `androidx.car.app.action.NAVIGATE` and `geo.action` intents.
+
+The car's battery level is read through Android Auto when the car shares it and the driver allows it (`car/CarBattery.kt`). Not every make does.
+
 ## Chargers
 - 6,276 UK rapid CCS sites are built in, so planning works from saved data.
 - Tapping a charger shows plugs, power, how many are free, the price, and the cost to charge this car. It is fetched again on every opening and every 3 minutes while open.
@@ -25,7 +29,7 @@ Without that, the phone app still works by itself in a holder.
 `server/` is a small report server (Python, no dependencies): `docker compose up -d` in that folder, behind an https tunnel or proxy that points at `server/run/reports.sock`. It has no network of its own, sees one data folder (`SEALNAV_DATA` in `server/.env`) and deletes every report within 12 hours. Put the address in Settings > Report server, or build with `-PreportsUrl=https://...`. Until then reports stay on the phone that made them. Waze does not share its reports, so only Plug Pilot drivers' reports appear.
 
 ## Where things are
-- `app/src/main/java/uk/sealnav/`: `core` (cars, energy, charging plans), `data` (roads, closures, chargers, reports, settings), `nav` (the trip in progress, voice), `map`, `ui` (phone screens, one file each), `car` (Android Auto).
+- `app/src/main/java/uk/sealnav/`: `core` (cars, energy, charging plans), `data` (roads, closures, chargers, reports, settings), `nav` (the trip in progress, voice), `map`, `ui` (phone screens, one file each), `car` (Android Auto, battery level from the car).
 - `server/` report server, `store/` Google Play listing, pictures and logo, `tools/` scripts that build the charger and map data.
 - The app's internal ID is still `uk.sealnav`, so updates install over older versions.
 

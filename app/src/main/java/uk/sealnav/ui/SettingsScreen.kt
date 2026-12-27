@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 import uk.sealnav.BuildConfig
 import uk.sealnav.R
+import uk.sealnav.car.CarBattery
 import uk.sealnav.core.*
 import uk.sealnav.data.*
 import uk.sealnav.map.*
@@ -96,6 +97,7 @@ fun SettingsScreen(close: () -> Unit) {
                         TextButton({ Store.update { it.copy(factor = 1.0) } }) { Text("Reset") }
                     }
                 }
+                Group("Battery level from the car") { CarBatteryRow() }
                 Group("Charging") {
                     Text("Slowest charger to use")
                     val kws = listOf(50, 100, 150)
@@ -154,6 +156,15 @@ fun SettingsScreen(close: () -> Unit) {
                 Group("Alerts and voice") {
                     Toggle("Spoken directions", null, s.voice) { v ->
                         Store.update { it.copy(voice = v) }
+                    }
+                    Toggle("Warnings only", "No turn-by-turn speech, just warnings.", s.alertsOnly) { v ->
+                        Store.update { it.copy(alertsOnly = v) }
+                    }
+                    Toggle("Speed limit warnings", "When you're over, or a lower limit is coming.", s.speedAlerts) { v ->
+                        Store.update { it.copy(speedAlerts = v) }
+                    }
+                    Toggle("Sharp bend warnings", null, s.bendAlerts) { v ->
+                        Store.update { it.copy(bendAlerts = v) }
                     }
                     Toggle("Speed camera warnings", null, s.cameraAlerts) { v ->
                         Store.update { it.copy(cameraAlerts = v) }
@@ -225,6 +236,7 @@ fun SettingsScreen(close: () -> Unit) {
                         Store.update { it.copy(reportsUrl = v) }
                     }
                 }
+                Group("App version") { UpdateCheck() }
                 var policy by remember { mutableStateOf(false) }
                 TextButton({ policy = true }) { Text("Privacy policy") }
                 if (policy) PrivacyScreen { policy = false }
@@ -320,6 +332,84 @@ private fun Field(
         keyboardOptions =
             KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
     )
+}
+
+@Composable
+private fun CarBatteryRow() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val live by CarBattery.live.collectAsState()
+    var allowed by remember { mutableStateOf(CarBattery.allowed(c)) }
+    val ask =
+        androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+        ) {
+            allowed = it
+        }
+    Text(
+        when {
+            live -> "Your car is sending its battery level. There is nothing to type in."
+            allowed ->
+                "Allowed. The level updates by itself in Android Auto if your car shares it. If it doesn't, tap the battery on the map to set it."
+            else -> "In Android Auto, some cars share their battery level so you don't have to type it in."
+        },
+        color = soft,
+        fontSize = 14.sp,
+    )
+    if (!allowed)
+        Quiet("Allow", Modifier.fillMaxWidth()) { ask.launch(CarBattery.PERMISSION) }
+}
+
+/** Looks for a newer version when tapped, then offers the download. */
+@Composable
+private fun UpdateCheck() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val play = remember { Updates.fromPlay(c) }
+    var busy by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf<Update?>(null) }
+    var note by remember { mutableStateOf("You have version ${BuildConfig.VERSION_NAME}.") }
+    Text(note, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Button(
+        {
+            val u = found
+            when {
+                play -> if (!Updates.openPlay(c)) note = "Google Play could not be opened."
+                u != null ->
+                    note =
+                        if (Updates.open(c, u.apk))
+                            "Downloading version ${u.version}. Open the file when it finishes to install it. Your settings are kept."
+                        else "No web browser found to download the update."
+                else ->
+                    scope.launch {
+                        busy = true
+                        note = "Checking for updates…"
+                        try {
+                            found = Updates.check()
+                            note =
+                                found?.let { "Version ${it.version} is ready to download." }
+                                    ?: "You have the latest version, ${BuildConfig.VERSION_NAME}."
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            note = e.friendly()
+                        } finally {
+                            busy = false
+                        }
+                    }
+            }
+        },
+        Modifier.fillMaxWidth(),
+        enabled = !busy,
+    ) {
+        Text(
+            when {
+                busy -> "Checking…"
+                play -> "Update in Google Play"
+                found != null -> "Download version ${found!!.version}"
+                else -> "Check for updates"
+            }
+        )
+    }
 }
 
 /** The privacy policy, from the copy inside the app, so it opens with no signal. */

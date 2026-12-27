@@ -288,6 +288,19 @@ fun TripBar(st: NavState, battery: () -> Unit, show: (Charger) -> Unit) {
                             color = Amber,
                             fontWeight = FontWeight.Medium,
                         )
+                    val c = androidx.compose.ui.platform.LocalContext.current
+                    Quiet("Share arrival time", Modifier.padding(top = 8.dp).fillMaxWidth()) {
+                        val text =
+                            "I'm on my way to ${t.dest.name}. I should arrive about ${clock(st.remainMin)}."
+                        c.startActivity(
+                            android.content.Intent.createChooser(
+                                android.content.Intent(android.content.Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT, text),
+                                "Share arrival time",
+                            )
+                        )
+                    }
                     Row(
                         Modifier.padding(top = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

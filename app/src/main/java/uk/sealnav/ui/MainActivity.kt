@@ -99,6 +99,10 @@ class MainActivity : ComponentActivity() {
                     i.getStringExtra("rate")?.toDoubleOrNull() ?: r
                 }
         val u = i?.data?.toString() ?: return
+        Spoken.of(u)?.let {
+            Nav.spoken(it)
+            return
+        }
         val (at, text) = parseGeo(u)
         lifecycleScope.launch {
             if (at == null) {

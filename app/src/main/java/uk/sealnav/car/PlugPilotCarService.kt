@@ -60,6 +60,10 @@ class DriveSession : Session(), DefaultLifecycleObserver {
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
+        CarBattery.live.value = false
+        val s = Nav.state.value
+        // Unplugged with no trip running: this is where the car is
+        if (s.mode == Mode.FREE && s.gpsOk && s.mph < 5) Nav.park()
         Gps.release(carContext)
         if (guiding) runCatching { manager?.navigationEnded() }
         runCatching { manager?.clearNavigationManagerCallback() }
@@ -118,25 +122,48 @@ class DriveSession : Session(), DefaultLifecycleObserver {
         }
     }
 
+    /** "Navigate to..." and other requests from the car's voice assistant, or a link. */
     private fun open(i: Intent) {
-        val (at, text) = i.data?.toString()?.let(::parseGeo) ?: return
+        val u = i.data?.toString() ?: return
+        Spoken.of(u)?.let {
+            Nav.spoken(it)
+            return
+        }
+        if ("intent=add_a_stop" in u && Nav.state.value.active) {
+            Nav.notice("Plug Pilot can't add a stop by voice yet")
+            return
+        }
+        val (at, text) = parseGeo(u)
         lifecycleScope.launch {
+            if (Nav.state.value.pos == null) Nav.notice("Waiting for GPS")
             var n = 0
             while (Nav.state.value.pos == null && n++ < 60) delay(500)
             if (at != null) Nav.preview(Places.nameOf(at))
             else if (text != null)
-                runCatching {
-                    Places.search(text, Nav.state.value.pos, Store.settings.value.tomtomKey)
-                        .firstOrNull()
+                try {
+                    val p =
+                        Places.search(text, Nav.state.value.pos, Store.settings.value.tomtomKey)
+                            .firstOrNull()
+                    if (p != null) Nav.preview(p) else Nav.notice("Couldn't find $text")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Nav.notice(e.friendly())
                 }
-                    .getOrNull()
-                    ?.let { Nav.preview(it) }
         }
     }
 
     /** Uses the car's own battery reading when the head unit shares it. */
     private fun battery() {
         if (readBattery || carContext.carAppApiLevel < 3) return
+        if (!CarBattery.allowed(carContext)) {
+            if (Gps.allowed(carContext) && CarBattery.shouldAsk() && Nav.state.value.mode == Mode.FREE)
+                carContext
+                    .getCarService(ScreenManager::class.java)
+                    .takeIf { it.stackSize > 0 && it.top !is BatteryPermissionScreen }
+                    ?.push(BatteryPermissionScreen(carContext) { battery() })
+            return
+        }
         readBattery = true
         runCatching {
             var last = -1f
@@ -151,6 +178,7 @@ class DriveSession : Session(), DefaultLifecycleObserver {
                             kotlin.math.abs(v - last) >= 1f
                     ) {
                         last = v
+                        CarBattery.live.value = true
                         if (
                             Nav.state.value.mode == Mode.FREE ||
                                 Nav.state.value.mode == Mode.DRIVING

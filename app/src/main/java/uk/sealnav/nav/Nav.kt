@@ -104,6 +104,11 @@ object Nav {
     private var warnedLow = false
     private val warned = HashMap<String, Long>()
     private val asked = HashSet<String>()
+    private var overSince = 0L
+    private var saidOver = 0L
+    private var saidEase = false
+    private val advised = HashSet<String>()
+    private var chargeJob: Job? = null
     private var anchorKm = 0.0
     private var anchorSoc = 80.0
     private var freeKwh = 0.0
@@ -132,6 +137,11 @@ object Nav {
 
     fun say(text: String, urgent: Boolean = false) {
         if (Store.settings.value.voice) (voice ?: Voice(app).also { voice = it }).say(text, urgent)
+    }
+
+    /** Directions, which "alerts only" silences. */
+    private fun direct(text: String) {
+        if (!Store.settings.value.alertsOnly) say(text)
     }
 
     fun notice(text: String?) = set { it.copy(notice = text) }
@@ -218,9 +228,12 @@ object Nav {
         val st = state.value
         val t = st.options.getOrNull(st.chosen)?.trip ?: return
         Store.visited(t.dest)
+        Store.park(null)
+        advised.clear()
+        saidEase = false
         begin(t)
         NavService.start(app)
-        say(
+        direct(
             "Starting route to ${t.dest.name}." +
                 (t.plan.stops.firstOrNull()?.let {
                     " First charge at ${it.charger.operator.ifBlank { it.charger.name }}."
@@ -516,6 +529,7 @@ object Nav {
             val by = metres(st.pos ?: r.pointAt(alongKm), stop.charger.pos)
             if ((toEnd < 60 || by < 60) && mps < 3 && alongKm > 0.05) {
                 set { it.copy(mode = Mode.CHARGING, chargeStarted = now, alert = null) }
+                watchCharge()
                 say(
                     "You've reached your charger. Charge to ${stop.leave} percent, about ${stop.minutes} minutes."
                 )
@@ -531,6 +545,7 @@ object Nav {
             }
         } else if (toEnd < 35) {
             say("You have arrived at ${t.dest.name}.")
+            if (!simulated) park()
             limitJob?.cancel()
             stopSim()
             Store.update { it.copy(battery = soc.roundToInt().coerceIn(1, 100)) }
@@ -539,8 +554,139 @@ object Nav {
             freeKwh = 0.0
             return
         }
-        if (s != null) guide.prompt(r, next, toM, mps)?.let { say(it) }
+        if (s != null) guide.prompt(r, next, toM, mps)?.let { direct(it) }
+        advise(state.value, mps)
     }
+
+    /** Remembers where the car is, so the driver can find it again. */
+    fun park() {
+        val p = state.value.pos ?: return
+        val time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        Store.park(Place("Parked car", "Left at $time", p))
+    }
+
+    /** Says once when there is enough charge to carry on. */
+    private fun watchCharge() {
+        chargeJob?.cancel()
+        chargeJob = scope.launch {
+            while (state.value.mode == Mode.CHARGING) {
+                val st = state.value
+                val leave = st.nextStop?.leave ?: return@launch
+                if (expectedSoc(st) >= leave) {
+                    say("You should now have $leave percent, enough to continue.")
+                    notice("Charged enough to continue. Check the car shows $leave%.")
+                    return@launch
+                }
+                delay(15_000)
+            }
+        }
+    }
+
+    /** Speed, bends, preheating and easing off: each said once where it applies. */
+    private fun advise(st: NavState, mps: Double) {
+        val t = st.trip ?: return
+        val s = Store.settings.value
+        val r = t.route
+        if (s.speedAlerts) {
+            if (!Advice.speeding(st.mph, st.limitMph)) overSince = 0
+            else if (overSince == 0L) overSince = now
+            else if (now - overSince > 3000 && now - saidOver > 60_000) {
+                saidOver = now
+                say("Check your speed. The limit is ${st.limitMph}.", true)
+            }
+            Advice.limitDrop(limits, st.alongKm, mps)?.let {
+                if (advised.add("limit${(it.atKm * 100).roundToInt()}${it.mph}"))
+                    say("${it.mph} limit ahead")
+            }
+        }
+        if (s.bendAlerts)
+            Advice.sharpBend(r, st.alongKm, mps)?.let { k ->
+                val p = r.pointAt(k)
+                // The same bend is found again at each fix, a few metres along
+                if (now - (warned["bend"] ?: 0) > 12_000 && advised.add("bend%.3f,%.3f".format(p.lat, p.lon)))
+                    say("Sharp bend ahead")
+                warned["bend"] = now
+            }
+        val stop = st.nextStop
+        val end = r.legEnds[st.stopIndex.coerceAtMost(r.legEnds.lastIndex)]
+        val minutes = r.minutesAt(end) - r.minutesAt(st.alongKm)
+        if (
+            stop != null &&
+                t.cond.known &&
+                t.cond.tempC < 12 &&
+                minutes in 10.0..25.0 &&
+                advised.add("heat${stop.charger.id}")
+        )
+            say(
+                "Charging in about ${minutes.roundToInt()} minutes. If your car can preheat its battery, start it now for faster charging."
+            )
+        val low = st.arriveSoc ?: return
+        if (!saidEase && low in 4 until s.reserve && end - st.alongKm > 8) {
+            val need = (s.reserve - low) / 100.0 * t.car.usableKwh
+            Advice.easeOffTo(t, s.factor, st.alongKm, end, need)?.let {
+                saidEase = true
+                say("Battery is running lower than planned. Keep to $it miles an hour to arrive with ${s.reserve} percent.")
+                notice("Keep to $it mph to arrive with ${s.reserve}%")
+            }
+        }
+    }
+
+    // ---- Voice requests from the car's assistant ----
+
+    fun spoken(x: Spoken) {
+        val st = state.value
+        fun reply(t: String) {
+            notice(t)
+            say(t)
+        }
+        fun prefer(t: String, f: (Settings) -> Settings) {
+            Store.update(f)
+            if (st.mode == Mode.PREVIEW) st.dest?.let { preview(it) }
+            reply(if (st.active) "$t from your next route" else t)
+        }
+        val report = x.report
+        when {
+            report != null -> report(report)
+            x.act == "mute" -> {
+                voice?.hush()
+                Store.update { it.copy(voice = false) }
+                notice("Voice off")
+            }
+            x.act == "unmute" -> {
+                Store.update { it.copy(voice = true) }
+                reply("Voice on")
+            }
+            x.act == "avoid_tolls" -> prefer("Avoiding tolls") { it.copy(avoidTolls = true) }
+            x.act == "allow_tolls" -> prefer("Allowing tolls") { it.copy(avoidTolls = false) }
+            x.act == "avoid_highways" -> prefer("Avoiding motorways") { it.copy(avoidMotorways = true) }
+            x.act == "allow_highways" -> prefer("Allowing motorways") { it.copy(avoidMotorways = false) }
+            x.act == "avoid_ferries" -> prefer("Avoiding ferries") { it.copy(avoidFerries = true) }
+            x.act == "allow_ferries" -> prefer("Allowing ferries") { it.copy(avoidFerries = false) }
+            !st.active && x.act in ABOUT_TRIP -> reply("No trip is running")
+            x.act == "exit_navigation" -> {
+                stop()
+                notice("Trip ended")
+            }
+            x.act == "eta" || x.act == "time_to_destination" ->
+                reply("${duration(st.remainMin).replace(" h", " hours")} to go")
+            x.act == "distance_to_destination" -> reply("${Guide.spoken(st.remainKm * 1000)} to go")
+            x.act == "query_destination" -> reply("Going to ${st.dest?.name}")
+            x.act == "query_next_turn" || x.act == "distance_to_next_turn" ->
+                reply(st.step?.let { "In ${Guide.spoken(st.stepM)}, ${it.text}" } ?: "Carry straight on")
+            else -> reply("Plug Pilot can't do that by voice yet")
+        }
+    }
+
+    private val ABOUT_TRIP =
+        setOf(
+            "exit_navigation",
+            "eta",
+            "time_to_destination",
+            "distance_to_destination",
+            "query_destination",
+            "query_next_turn",
+            "distance_to_next_turn",
+        )
 
     private fun loadLimits(from: Double) {
         val r = state.value.trip?.route ?: return

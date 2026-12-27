@@ -31,6 +31,7 @@ fun SearchScreen(
     pick: String?,
     st: NavState,
     close: () -> Unit,
+    onMap: () -> Unit,
     chosen: (Place) -> Unit,
 ) {
     var q by remember { mutableStateOf(TextFieldValue(first, TextRange(first.length))) }
@@ -120,6 +121,7 @@ fun SearchScreen(
                 }
                 val f = found
                 if (f == null) {
+                    item { Line(R.drawable.ic_location_on, "Choose on the map", "Tap the exact spot", onClick = onMap) }
                     if (pick == null) {
                         home?.let {
                             item { Line(R.drawable.ic_home, "Home", it.detail) { chosen(it) } }
@@ -143,6 +145,16 @@ fun SearchScreen(
                             chosen(p)
                         }
                     }
+                    if (recents.isNotEmpty())
+                        item {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Recent trips", Modifier.weight(1f), color = soft)
+                                TextButton({ Store.forgetAll() }) { Text("Clear all") }
+                            }
+                        }
                     items(recents) { p ->
                         Line(
                             R.drawable.ic_history,

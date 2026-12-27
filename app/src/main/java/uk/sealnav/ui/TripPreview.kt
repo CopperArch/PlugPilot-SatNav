@@ -183,7 +183,18 @@ fun PreviewCard(st: NavState, wide: Boolean, show: (Charger) -> Unit, battery: (
                 color = soft,
                 fontSize = 13.sp,
             )
+            if (stops.isEmpty() && t != null) {
+                val back = Advice.afterReturn(t.plan.arrivePercent, st.soc)
+                Text(
+                    if (back >= prefs.reserve) "Enough to get back too, with about $back% left"
+                    else "You'll need to charge to get back",
+                    Modifier.padding(bottom = 12.dp),
+                    color = if (back >= prefs.reserve) Teal else Amber,
+                    fontSize = 14.sp,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Quiet("Clear") { Nav.stop() }
                 Quiet("Demo") { if (t != null) Nav.start(true) }
                 Big(
                     if (st.confirming) "Checking chargers…" else "Start",

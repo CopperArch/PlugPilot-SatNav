@@ -47,6 +47,11 @@ data class Settings(
     val carChosen: Boolean = false,
     /** Map icons switched off, by [MapIcon] name. */
     val hidden: Set<String> = setOf(MapIcon.TRANSIT.name, MapIcon.PLACES.name),
+    /** Speak warnings but not directions. */
+    val alertsOnly: Boolean = false,
+    /** Over the limit, and lower limits ahead. */
+    val speedAlerts: Boolean = true,
+    val bendAlerts: Boolean = true,
 ) {
     val car
         get() = CARS.firstOrNull { it.id == carId } ?: CARS[0]
@@ -63,6 +68,8 @@ object Store {
     val work = MutableStateFlow<Place?>(null)
     val recents = MutableStateFlow<List<Place>>(emptyList())
     val saved = MutableStateFlow<List<Place>>(emptyList())
+    /** Where the car was left after the last trip. */
+    val parked = MutableStateFlow<Place?>(null)
     lateinit var deviceId: String
         private set
 
@@ -97,11 +104,20 @@ object Store {
                 p.getString("nh", "")!!,
                 p.getBoolean("carChosen", p.contains("carId")),
                 p.getStringSet("hidden", d.hidden)!!.toSet(),
+                p.getBoolean("alertsOnly", false),
+                p.getBoolean("speedAlerts", true),
+                p.getBoolean("bendAlerts", true),
             )
         home.value = place(p.getString("home", null))
         work.value = place(p.getString("work", null))
         recents.value = places(p.getString("recents", null))
         saved.value = places(p.getString("saved", null))
+        parked.value = place(p.getString("parked", null))
+    }
+
+    fun park(x: Place?) {
+        parked.value = x
+        put("parked", x?.json()?.toString())
     }
 
     /** A different car starts again from standard consumption. */
@@ -135,6 +151,9 @@ object Store {
             .putString("nh", s.highwaysKey)
             .putBoolean("carChosen", s.carChosen)
             .putStringSet("hidden", s.hidden)
+            .putBoolean("alertsOnly", s.alertsOnly)
+            .putBoolean("speedAlerts", s.speedAlerts)
+            .putBoolean("bendAlerts", s.bendAlerts)
             .apply()
     }
 
@@ -156,6 +175,11 @@ object Store {
     fun forget(x: Place) {
         recents.value = recents.value - x
         put("recents", JSONArray(recents.value.map { it.json() }).toString())
+    }
+
+    fun forgetAll() {
+        recents.value = emptyList()
+        put("recents", null)
     }
 
     fun toggleSaved(x: Place) {

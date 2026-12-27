@@ -51,6 +51,9 @@ class MapLayer(
     private var moving = false
     private var fitted: Any? = null
     private var located = false
+    /** The pin being looked at, not yet saved. */
+    var marked: Pt? = null
+    private var drawnPlaces: Any? = null
     private val density = c.resources.displayMetrics.density * if (car) 0.9f else 1f
 
     init {
@@ -82,6 +85,7 @@ class MapLayer(
             drawnOptions = null
             drawnReports = null
             drawnClosures = null
+            drawnPlaces = null
             hidden = null
             chunk = -1
             located = false
@@ -141,6 +145,9 @@ class MapLayer(
         )
     }
 
+    /** The spot on the ground under a point on the screen. */
+    fun at(p: PointF): Pt = map.projection.fromScreenLocation(p).let { Pt(it.latitude, it.longitude) }
+
     fun chargerAt(at: PointF): Charger? {
         val r = 22 * density
         val f =
@@ -170,6 +177,11 @@ class MapLayer(
         )
         s.addImage("stop", pin(R.drawable.ic_ev_station, 0xFF00A88F.toInt(), 38))
         s.addImage("dest", pin(R.drawable.ic_flag, 0xFFE5484D.toInt(), 38))
+        s.addImage("home", pin(R.drawable.ic_home, 0xFF2F6BFF.toInt(), 30))
+        s.addImage("work", pin(R.drawable.ic_work, 0xFF2F6BFF.toInt(), 30))
+        s.addImage("saved", pin(R.drawable.ic_star, 0xFFE0A100.toInt(), 28))
+        s.addImage("parked", pin(R.drawable.ic_directions_car, 0xFF5B6B7F.toInt(), 32))
+        s.addImage("marked", pin(R.drawable.ic_location_on, 0xFFE5484D.toInt(), 40))
         s.addImage("cam", pin(R.drawable.ic_speed_camera, 0xFFE5484D.toInt(), 24))
         Kind.entries.forEach { s.addImage(it.name, pin(it.icon, it.colour, 32)) }
         val under = s.layers.firstOrNull { it is SymbolLayer }?.id
@@ -193,6 +205,7 @@ class MapLayer(
                 "cams",
                 "reports",
                 "stops",
+                "places",
                 "dest",
             )
             .forEach { s.addSource(GeoJsonSource(it, FeatureCollection.fromFeatures(emptyList()))) }
@@ -267,6 +280,10 @@ class MapLayer(
                     textHaloColor(if (night) "#0E141C" else "#FFFFFF"),
                     textHaloWidth(1.6f),
                 )
+        )
+        s.addLayer(
+            SymbolLayer("places", "places")
+                .withProperties(iconImage(get("i")), iconAllowOverlap(true))
         )
         s.addLayer(
             SymbolLayer("dest", "dest").withProperties(iconImage("dest"), iconAllowOverlap(true))
@@ -363,6 +380,25 @@ class MapLayer(
                             line(l.points).also { it.addNumberProperty("s", if (l.full) 1 else 0) }
                         }
                     },
+            )
+        }
+        val places =
+            listOfNotNull(
+                Store.home.value?.let { it.pos to "home" },
+                Store.work.value?.let { it.pos to "work" },
+            ) +
+                Store.saved.value.map { it.pos to "saved" } +
+                listOfNotNull(
+                    Store.parked.value?.let { it.pos to "parked" },
+                    marked?.let { it to "marked" },
+                )
+        if (places != drawnPlaces) {
+            drawnPlaces = places
+            s.set(
+                "places",
+                places.map { (p, i) ->
+                    Feature.fromGeometry(p.point(), JsonObject().apply { addProperty("i", i) })
+                },
             )
         }
         val rep = Reports.all.value

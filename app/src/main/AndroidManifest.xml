@@ -17,6 +17,10 @@
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="geo"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="google.navigation"/></intent-filter>
+      <!-- Spoken requests: Android Auto's assistant only offers apps that declare these -->
+      <intent-filter><action android:name="androidx.car.app.action.NAVIGATE"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="geo"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.NAVIGATE"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="geo"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="geo.action"/></intent-filter>
     </activity>
     <service android:name=".nav.NavService" android:exported="false" android:foregroundServiceType="location"/>
     <service android:name=".car.PlugPilotCarService" android:exported="true" android:foregroundServiceType="location">

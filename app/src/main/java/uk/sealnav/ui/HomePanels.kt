@@ -51,10 +51,16 @@ fun SearchPill(st: NavState, search: () -> Unit, settings: () -> Unit, battery: 
     }
 
 @Composable
-fun HomeCard(st: NavState, set: (String) -> Unit, search: () -> Unit, show: (Charger) -> Unit) {
+fun HomeCard(
+    st: NavState,
+    set: (String) -> Unit,
+    search: () -> Unit,
+    show: (Charger) -> Unit,
+    look: (Place) -> Unit,
+) {
+    val parked by Store.parked.collectAsState()
     val home by Store.home.collectAsState()
     val work by Store.work.collectAsState()
-    val recents by Store.recents.collectAsState()
     val saved by Store.saved.collectAsState()
     val s by Store.settings.collectAsState()
     Panel(Modifier.fillMaxWidth()) {
@@ -85,25 +91,35 @@ fun HomeCard(st: NavState, set: (String) -> Unit, search: () -> Unit, show: (Cha
                             ?.let(show) ?: Nav.notice("No chargers found nearby")
                 }
             }
-            (saved.take(1).map { it to R.drawable.ic_star } +
-                    recents
-                        .filter { r -> saved.take(1).none { it.pos == r.pos } }
-                        .take(2)
-                        .map { it to R.drawable.ic_history })
-                .forEach { (p, i) ->
-                    Line(
-                        i,
-                        p.name,
-                        p.detail,
-                        trailing = {
-                            st.pos?.let {
-                                Text(miles(metres(it, p.pos)), color = soft, fontSize = 13.sp)
-                            }
-                        },
-                    ) {
-                        Nav.preview(p)
-                    }
+            parked?.let { p ->
+                Line(
+                    R.drawable.ic_directions_car,
+                    p.name,
+                    listOfNotNull(p.detail, st.pos?.let { miles(metres(it, p.pos)) }).joinToString(" · "),
+                    trailing = {
+                        IconButton({ Store.park(null) }) {
+                            Ic(R.drawable.ic_close, "Forget parked car", soft, 20.dp)
+                        }
+                    },
+                ) {
+                    look(p)
                 }
+            }
+            // Past trips are not shown here: they are listed, and can be removed, in search
+            saved.firstOrNull()?.let { p ->
+                Line(
+                    R.drawable.ic_star,
+                    p.name,
+                    p.detail,
+                    trailing = {
+                        st.pos?.let {
+                            Text(miles(metres(it, p.pos)), color = soft, fontSize = 13.sp)
+                        }
+                    },
+                ) {
+                    Nav.preview(p)
+                }
+            }
             if (!s.batterySet)
                 Text(
                     "Tap the battery at the top and set today's charge for an accurate plan.",
@@ -172,6 +188,35 @@ fun PermissionCard(request: () -> Unit) {
     }
 }
 
+/** Choosing Home, Work or a place by tapping the map. */
+@Composable
+fun PointCard(what: String, p: Place?, cancel: () -> Unit, use: (Place) -> Unit) =
+    Panel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                p?.name ?: if (what.isEmpty()) "Tap the place on the map" else "Tap $what on the map",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+            )
+            Text(
+                p?.detail?.ifEmpty { null } ?: "Move and zoom the map to find it. Tap again to move the pin.",
+                color = soft,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Quiet("Cancel", onClick = cancel)
+                Big(
+                    if (what.isEmpty()) "Use this place" else "Set as $what",
+                    R.drawable.ic_check,
+                    Modifier.weight(1f),
+                    enabled = p != null,
+                ) {
+                    p?.let(use)
+                }
+            }
+        }
+    }
+
 @Composable
 fun PinCard(p: Place, st: NavState, close: () -> Unit, go: () -> Unit) {
     val saved by Store.saved.collectAsState()
@@ -198,6 +243,18 @@ fun PinCard(p: Place, st: NavState, close: () -> Unit, go: () -> Unit) {
                     )
                 }
                 IconButton(close) { Ic(R.drawable.ic_close, "Close", soft) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Quiet("Set as Home", Modifier.weight(1f)) {
+                    Store.setHome(p)
+                    Nav.notice("Home set")
+                    close()
+                }
+                Quiet("Set as Work", Modifier.weight(1f)) {
+                    Store.setWork(p)
+                    Nav.notice("Work set")
+                    close()
+                }
             }
             Big("Directions", R.drawable.ic_nav, Modifier.fillMaxWidth(), onClick = go)
         }

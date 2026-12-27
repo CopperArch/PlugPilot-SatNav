@@ -286,6 +286,40 @@ class PermissionScreen(c: CarContext, private val done: () -> Unit) : Screen(c) 
             .build()
 }
 
+/** Android keeps the car's battery level private until the driver allows it. Asked once. */
+class BatteryPermissionScreen(c: CarContext, private val done: () -> Unit) : Screen(c) {
+    override fun onGetTemplate(): Template =
+        MessageTemplate.Builder(
+                "Let Plug Pilot read the battery level from your car, if your car shares it? Allow it on your phone while parked."
+            )
+            .setTitle("Car battery level")
+            .setHeaderAction(Action.APP_ICON)
+            .addAction(
+                Action.Builder()
+                    .setTitle("Allow")
+                    .setOnClickListener(
+                        ParkedOnlyOnClickListener.create {
+                            carContext.requestPermissions(listOf(CarBattery.PERMISSION)) { _, _ ->
+                                CarBattery.asked()
+                                done()
+                                finish()
+                            }
+                        }
+                    )
+                    .build()
+            )
+            .addAction(
+                Action.Builder()
+                    .setTitle("Not now")
+                    .setOnClickListener {
+                        CarBattery.asked()
+                        finish()
+                    }
+                    .build()
+            )
+            .build()
+}
+
 class SearchScreen(c: CarContext) : Screen(c) {
     private var found: List<Place>? = null
     private var fail: String? = null

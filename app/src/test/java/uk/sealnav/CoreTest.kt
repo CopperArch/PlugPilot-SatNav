@@ -30,6 +30,57 @@ fun road(
 }
 
 class CoreTest {
+    @Test
+    fun spokenRequests() {
+        assertEquals("mute", Spoken.of("geo.action:?act=mute")?.act)
+        assertEquals(Kind.CRASH, Spoken.of("geo.action:?act=report_crash&accident_type=major")?.report)
+        assertEquals(Kind.STOPPED, Spoken.of("geo.action:?act=report_hazard&hazard_type=vehicle")?.report)
+        assertNull(Spoken.of("geo.action:?act=mute")?.report)
+        assertNull(Spoken.of("geo:0,0?q=Leeds"))
+    }
+
+    @Test
+    fun speedAdvice() {
+        assertFalse(Advice.speeding(34, 30))
+        assertTrue(Advice.speeding(36, 30))
+        assertFalse(Advice.speeding(90, 0))
+        val l = listOf(Limit(5.0, 60), Limit(9.0, 30))
+        assertEquals(30, Advice.limitDrop(l, 4.8, 25.0)?.mph)
+        assertNull(Advice.limitDrop(l, 4.0, 25.0))
+        assertNull(Advice.limitDrop(l, 4.95, 10.0))
+        assertNull(Advice.limitDrop(l, 6.0, 25.0))
+    }
+
+    @Test
+    fun bends() {
+        assertNull(Advice.sharpBend(road(5), 2.0, 27.0))
+        // North for a kilometre, then a right angle
+        val a = Pt(51.0, -1.5)
+        val b = Pt(51.0 + 1 / 111.195, -1.5)
+        val c = Pt(b.lat, -1.5 + 1 / 69.9)
+        fun bend(steps: List<Step>) = Route(listOf(a, b, c), steps, 2.0)
+        val far = listOf(Step(Turn.DEPART, "Go", "", 0.0, 2.0))
+        assertEquals(1.0, Advice.sharpBend(bend(far), 0.85, 25.0)!!, 0.05)
+        assertNull(Advice.sharpBend(bend(far), 0.85, 8.0))
+        assertNull(Advice.sharpBend(bend(far + Step(Turn.RIGHT, "Right", "", 1.0, 1.0)), 0.85, 25.0))
+    }
+
+    @Test
+    fun returnBattery() {
+        assertEquals(40, Advice.afterReturn(60, 80.0))
+        assertEquals(-10, Advice.afterReturn(35, 80.0))
+    }
+
+    @Test
+    fun newerVersions() {
+        assertTrue(Updates.newer("1.1.2", "1.1.1"))
+        assertTrue(Updates.newer("1.1.10", "1.1.9"))
+        assertTrue(Updates.newer("1.2", "1.1.9"))
+        assertFalse(Updates.newer("1.1.1", "1.1.1"))
+        assertFalse(Updates.newer("1.1", "1.1.0"))
+        assertFalse(Updates.newer("1.0.9", "1.1.0"))
+    }
+
     private val car = CARS.first { it.id == "rwd" }
 
     private fun site(

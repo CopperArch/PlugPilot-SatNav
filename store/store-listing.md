@@ -31,7 +31,7 @@ MARK WHAT YOU SEE
 Mark police, a hazard, obstruction, stopped vehicle, crash, road closure or faulty charger with a couple of taps, and Plug Pilot warns other drivers nearby. Reports clear by themselves within 12 hours, or sooner when drivers say they have gone.
 
 MADE FOR ANDROID AUTO
-Use the map, search, charging stops and directions on your car's screen.
+Use the map, search, charging stops and directions on your car's screen. Say "navigate to" a place, mute the voice or report a hazard with your phone's assistant. If your car shares its battery level, Plug Pilot reads it for you.
 
 PRIVATE
 No account, no adverts and no tracking. Your saved places stay on your phone.

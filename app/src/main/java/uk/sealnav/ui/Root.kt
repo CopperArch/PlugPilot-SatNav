@@ -48,9 +48,24 @@ fun Root(
     var icons by remember { mutableStateOf(false) }
     var charger by remember { mutableStateOf<Charger?>(null) }
     var pin by remember { mutableStateOf<Place?>(null) }
+    // What is being chosen by tapping the map: Home, Work, or empty for any place
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var pointing by remember { mutableStateOf<String?>(null) }
+    val home by Store.home.collectAsStateWithLifecycle()
+    val work by Store.work.collectAsStateWithLifecycle()
+    val saved by Store.saved.collectAsStateWithLifecycle()
+    val parked by Store.parked.collectAsStateWithLifecycle()
     var topPx by remember { mutableIntStateOf(0) }
     var bottomPx by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    fun drop(p: Pt) {
+        pin = Place("Dropped pin", "", p)
+        scope.launch {
+            val named = Places.nameOf(p)
+            if (pin?.pos == p) pin = named
+        }
+    }
     LaunchedEffect(incoming) {
         if (incoming != null) {
             search = incoming
@@ -67,21 +82,28 @@ fun Root(
             { layer = it },
             { follow = it },
             tap = { p, l ->
-                val c = l.chargerAt(p)
+                val c = if (pointing == null) l.chargerAt(p) else null
+                val open = charger != null || pin != null
                 charger = c
-                if (c != null) pin = null
+                when {
+                    c != null -> pin = null
+                    pointing != null -> drop(l.at(p))
+                    // A tap beside an open card closes it; otherwise it picks that spot
+                    open -> pin = null
+                    st.mode == Mode.FREE -> drop(l.at(p))
+                }
             },
             hold = { p ->
                 if (!st.active) {
                     charger = null
-                    scope.launch {
-                        pin = Place("Dropped pin", "", p)
-                        pin = Places.nameOf(p)
-                    }
+                    drop(p)
                 }
             },
         )
-        LaunchedEffect(layer, st, reports, prefs) { layer?.draw(st) }
+        LaunchedEffect(layer, st, reports, prefs, home, work, saved, parked, pin) {
+            layer?.marked = pin?.pos
+            layer?.draw(st)
+        }
         LaunchedEffect(layer, topPx, bottomPx, wide) {
             layer?.padding(
                 if (wide) sidePx else 0,
@@ -212,6 +234,24 @@ fun Root(
                 val p = pin
                 when {
                     !allowed -> PermissionCard(request)
+                    pointing != null && st.mode == Mode.FREE ->
+                        PointCard(
+                            pointing!!,
+                            p,
+                            {
+                                pointing = null
+                                pin = null
+                            },
+                        ) { x ->
+                            when (pointing) {
+                                "Home" -> Store.setHome(x)
+                                "Work" -> Store.setWork(x)
+                                else -> Nav.preview(x)
+                            }
+                            if (pointing != "") Nav.notice("$pointing set")
+                            pointing = null
+                            pin = null
+                        }
                     c != null ->
                         ChargerCard(
                             c,
@@ -240,6 +280,10 @@ fun Root(
                                 layer?.show(it.pos)
                                 charger = it
                             },
+                            {
+                                layer?.show(it.pos, 16.5)
+                                pin = it
+                            },
                         )
                     st.mode == Mode.PLANNING -> PlanningCard(st)
                     st.mode == Mode.PREVIEW ->
@@ -265,6 +309,15 @@ fun Root(
                 pick,
                 st,
                 close = {
+                    search = null
+                    pick = null
+                },
+                onMap = {
+                    focus.clearFocus()
+                    keyboard?.hide()
+                    pointing = pick ?: ""
+                    charger = null
+                    pin = null
                     search = null
                     pick = null
                 },
@@ -302,7 +355,8 @@ fun Root(
         if (icons) IconsSheet { icons = false }
         if (reporting) ReportSheet { reporting = false }
 
-        BackHandler(charger != null || pin != null) {
+        BackHandler(charger != null || pin != null || pointing != null) {
+            pointing = null
             charger = null
             pin = null
         }
